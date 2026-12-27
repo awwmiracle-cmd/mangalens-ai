@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { detectNeedsTranslation } from '../src/shared/dom-translator';
+import {
+  computeVerticalTiles,
+  mapTileRegionToFullImage,
+  mergeTiledRegions,
+} from '../src/shared/image-capture';
+import { computeBoxIoU, normalizeBox2d, parseVisionResponse } from '../src/shared/providers';
+import { layoutVerticalColumns, tokenizeVerticalText } from '../src/shared/typesetter';
+import type { TextRegion } from '../src/shared/types';
+
+describe('Vision JSON parsing & bounding box normalization', () => {
+  it('parses fenced JSON, normalizes 0..1 float boxes, and respects translateSfx flag', () => {
+    const raw = `\`\`\`json
+    {
+      "detectedLanguage": "ja",
+      "regions": [
+        {
+          "box_2d": [0.1, 0.2, 0.4, 0.5],
+          "originalText": "待て！",
+          "translatedText": "等等！",
+          "orientation": "vertical",
+          "regionType": "speech_bubble",
+          "fontStyle": "bold_shout",
+          "textColor": "#111",
+          "bgColor": "#fff"
+        },
+        {
+          "box_2d": [600, 100, 750, 450],
+          "originalText": "ドォン！",
+          "translatedText": "轟！",
+          "orientation": "horizontal",
+          "regionType": "sfx",
+          "fontStyle": "bold_shout",
+          "textColor": "#dc2626",
+          "bgColor": "complex",
+          "angle": -12
+        }
+      ]
+    }
+    \`\`\``;
+
+    const withSfx = parseVisionResponse(raw, true);
+    assert.equal(withSfx.regions.length, 2);
+    assert.deepEqual(withSfx.regions[0].box_2d, [100, 200, 400, 500]);
+    assert.equal(withSfx.regions[0].textColor, '#111111');
+    assert.equal(withSfx.regions[0].bgColor, '#ffffff');
+    assert.equal(withSfx.regions[1].angle, -12);
+
+    const noSfx = parseVisionResponse(raw, false);
+    assert.equal(noSfx.regions.length, 1);
+    assert.equal(noSfx.regions[0].translatedText, '等等！');
+  });
+
+  it('repairs trailing commas and rejects degenerate boxes', () => {
+    assert.equal(normalizeBox2d([100, 100, 102, 102]), null);
+    assert.deepEqual(normalizeBox2d([400, 500, 100, 200]), [100, 200, 400, 500]);
+
+    const messy = '{"regions": [{"box_2d": [50, 50, 300, 300], "originalText": "Hi", "translatedText": "嗨", "orientation": "horizontal", "regionType": "speech_bubble", "fontStyle": "manga_dialogue", "textColor": "#000000", "bgColor": "#ffffff",},]}';
+    const parsed = parseVisionResponse(messy, true);
+    assert.equal(parsed.regions.length, 1);
+    assert.equal(parsed.regions[0].translatedText, '嗨');
+  });
+});
+
+describe('Tall Webtoon vertical tile slicing & merging', () => {
+  it('keeps standard manga pages as a single tile and slices tall webtoons with overlap', () => {
+    const standard = computeVerticalTiles(820, 1140);
+    assert.equal(standard.length, 1);
+
+    const webtoon = computeVerticalTiles(800, 4600);
+    assert.ok(webtoon.length >= 3);
+    assert.equal(webtoon[0].yStart, 0);
+    assert.equal(webtoon[webtoon.length - 1].yEnd, 4600);
+    // Adjacent tiles must overlap so bubbles on seams are never cut in half
+    assert.ok(webtoon[0].yEnd > webtoon[1].yStart);
+  });
+
+  it('maps tile coordinates accurately and deduplicates overlapping seam detections', () => {
+    const tile = { yStart: 1000, yEnd: 2000, width: 800, height: 1000 };
+    const region: TextRegion = {
+      box_2d: [200, 100, 400, 500],
+      originalText: '안녕',
+      translatedText: '你好',
+      orientation: 'horizontal',
+      regionType: 'speech_bubble',
+      fontStyle: 'manga_dialogue',
+      textColor: '#111111',
+      bgColor: '#ffffff',
+    };
+    const mapped = mapTileRegionToFullImage(region, tile, 4000);
+    // y: 1000 + 200 = 1200 -> 1200/4000 = 300; y2: 1400/4000 = 350
+    assert.deepEqual(mapped.box_2d, [300, 100, 350, 500]);
+
+    const dup: TextRegion = { ...mapped, box_2d: [302, 102, 349, 498], translatedText: '你好呀！' };
+    assert.ok(computeBoxIoU(mapped.box_2d, dup.box_2d) > 0.8);
+    const merged = mergeTiledRegions([[mapped], [dup]]);
+    assert.equal(merged.length, 1);
+    assert.equal(merged[0].translatedText, '你好呀！');
+  });
+});
+
+describe('CJK Vertical Manga Typesetter (Kinsoku & Tate-chu-yoko)', () => {
+  it('converts brackets/ellipses and groups ！？ and 2-digit numbers into Tate-chu-yoko tokens', () => {
+    const tokens = tokenizeVerticalText('「第42話」真的甦醒了嗎！？');
+    assert.equal(tokens[0].text, '﹁');
+    const tcy42 = tokens.find((t) => t.text === '42');
+    assert.ok(tcy42?.tateChuYoko);
+    const tcyBang = tokens.find((t) => t.text === '！？');
+    assert.ok(tcyBang?.tateChuYoko);
+  });
+
+  it('enforces Kinsoku Shori so no column starts with closing punctuation', () => {
+    const tokens = tokenizeVerticalText('等等！別打開那扇門，太危險了！');
+    const cols = layoutVerticalColumns(tokens, 5);
+    assert.ok(cols.length >= 2);
+    for (const col of cols) {
+      assert.ok(
+        !['，', '。', '！', '？', '、'].includes(col[0].text),
+        `Column illegally started with punctuation: ${col[0].text}`
+      );
+    }
+  });
+});
+
+describe('DOM Foreign-Language Auto-Detection', () => {
+  it('detects Japanese, Korean, and English while skipping Traditional Chinese and pure symbols', () => {
+    assert.equal(detectNeedsTranslation('今週のハイライト：迫力の見開きアクション'), true);
+    assert.equal(detectNeedsTranslation('잠깐만요! 이거 떨어뜨리셨어요!'), true);
+    assert.equal(detectNeedsTranslation('When the underwater seal beneath Tokyo Bay shatters.'), true);
+    assert.equal(detectNeedsTranslation('這是一段已經是繁體中文的測試段落，不需要再翻譯。'), false);
+    assert.equal(detectNeedsTranslation('2026-12-26 23:45'), false);
+    assert.equal(detectNeedsTranslation('https://example.com/chapter-42'), false);
+  });
+});

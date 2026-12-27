@@ -1,0 +1,16 @@
+{
+  "name": "mangalens-translator",
+  "version": "1.0.0",
+  "description": "Cross-platform Manga/Image & Web Auto-Translator (Chrome MV3 Extension + iOS/iPadOS Safari Userscript)",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}

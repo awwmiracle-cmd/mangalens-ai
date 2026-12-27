@@ -1,0 +1,4 @@
+node_modules/
+dist/core.test.mjs
+.DS_Store
+*.log

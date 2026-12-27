@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MangaLens AI</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">譯</div>
+        <div>
+          <h1>MangaLens AI</h1>
+          <p class="subtitle">漫畫圖片與網頁自動翻譯</p>
+        </div>
+      </div>
+      <label class="switch" title="開啟或關閉自動翻譯">
+        <input id="enabledToggle" type="checkbox" />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <section class="quick-actions">
+      <button id="scanNowBtn" class="btn primary">立即掃描畫面</button>
+      <button id="toggleOriginalBtn" class="btn secondary">對照原圖</button>
+    </section>
+
+    <section class="stats-grid" id="statsGrid">
+      <div class="stat"><span>已譯圖片</span><strong id="statImages">0</strong></div>
+      <div class="stat"><span>對白框</span><strong id="statRegions">0</strong></div>
+      <div class="stat"><span>網頁段落</span><strong id="statBlocks">0</strong></div>
+      <div class="stat"><span>快取命中</span><strong id="statCache">0</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="field">
+        <label for="provider">AI 視覺供應商</label>
+        <select id="provider">
+          <option value="gemini">Google Gemini（推薦・漫畫最準）</option>
+          <option value="openai">OpenAI Vision</option>
+          <option value="openai-compatible">自訂 OpenAI 相容端點（OpenRouter / 本地）</option>
+          <option value="demo">內建體驗模式（示範頁專用）</option>
+        </select>
+      </div>
+
+      <div class="field" id="customUrlField" hidden>
+        <label for="customBaseUrl">API Base URL</label>
+        <input id="customBaseUrl" type="url" placeholder="https://openrouter.ai/api/v1" />
+      </div>
+
+      <div class="field" id="apiKeyField">
+        <label for="apiKey">API Key（僅存於本機瀏覽器）</label>
+        <input id="apiKey" type="password" placeholder="貼上 Gemini / OpenAI API Key…" autocomplete="off" />
+      </div>
+
+      <div class="field" id="modelField">
+        <label for="model">模型名稱</label>
+        <input id="model" type="text" list="modelSuggestions" />
+        <datalist id="modelSuggestions"></datalist>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="style">繁體中文風格</label>
+          <select id="style">
+            <option value="zh-TW">台灣繁體（漫畫）</option>
+            <option value="zh-HK-written">香港繁體書面</option>
+            <option value="zh-HK-cantonese">香港廣東話</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="scope">翻譯範圍</label>
+          <select id="scope">
+            <option value="both">圖片＋文章</option>
+            <option value="images">僅漫畫圖片</option>
+            <option value="text">僅網頁文字</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="orientationPref">漫畫排版方向</label>
+          <select id="orientationPref">
+            <option value="auto">自動依原圖</option>
+            <option value="vertical">優先直排</option>
+            <option value="horizontal">強制橫排</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="domDisplayMode">網頁文字模式</label>
+          <select id="domDisplayMode">
+            <option value="replace">原位替換</option>
+            <option value="bilingual">雙語對照</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="checks">
+        <label class="check">
+          <input id="translateSfx" type="checkbox" />
+          <span>翻譯漫畫擬聲詞（SFX）</span>
+        </label>
+        <label class="check">
+          <input id="showFloatingPill" type="checkbox" />
+          <span>在網頁顯示懸浮控制球</span>
+        </label>
+      </div>
+
+      <div class="actions-row">
+        <button id="saveBtn" class="btn primary">儲存設定</button>
+        <button id="testBtn" class="btn secondary">測試連線</button>
+        <button id="clearCacheBtn" class="btn ghost">清除快取</button>
+      </div>
+
+      <div id="feedback" class="feedback" hidden></div>
+    </section>
+
+    <footer class="footer">
+      快捷鍵：<code>Alt+M</code> 開關 · <code>Alt+O</code> 對照原圖 · 右鍵圖片可單張翻譯
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
