@@ -8,11 +8,22 @@ import {
   type PlatformTransport,
 } from './types';
 
+const DEPRECATED_GEMINI_MODELS = new Set([
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-exp',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+]);
+
 export function mergeSettings(raw?: Partial<MangaLensSettings> | null): MangaLensSettings {
   const merged: MangaLensSettings = {
     ...DEFAULT_SETTINGS,
     ...(raw ?? {}),
   };
+  if (merged.provider === 'gemini' && DEPRECATED_GEMINI_MODELS.has(merged.model.trim())) {
+    merged.model = PROVIDER_DEFAULTS.gemini.defaultModel;
+  }
   if (!merged.model && merged.provider && PROVIDER_DEFAULTS[merged.provider]) {
     merged.model = PROVIDER_DEFAULTS[merged.provider].defaultModel;
   }

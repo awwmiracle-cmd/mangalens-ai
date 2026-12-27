@@ -948,7 +948,6 @@ async function callGeminiVision(
       },
     ],
     generationConfig: {
-      temperature: 0.15,
       responseMimeType: 'application/json',
       responseSchema: GEMINI_VISION_SCHEMA,
     },
@@ -1126,7 +1125,6 @@ export async function translateDomBatchWithProvider(
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userContent }] }],
         generationConfig: {
-          temperature: 0.15,
           responseMimeType: 'application/json',
           responseSchema: GEMINI_DOM_SCHEMA,
         },

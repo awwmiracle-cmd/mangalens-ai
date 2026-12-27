@@ -8,6 +8,7 @@ import {
 } from '../src/shared/image-capture';
 import { computeBoxIoU, normalizeBox2d, parseVisionResponse } from '../src/shared/providers';
 import { layoutVerticalColumns, tokenizeVerticalText } from '../src/shared/typesetter';
+import { mergeSettings } from '../src/shared/transport';
 import type { TextRegion } from '../src/shared/types';
 
 describe('Vision JSON parsing & bounding box normalization', () => {
@@ -132,5 +133,16 @@ describe('DOM Foreign-Language Auto-Detection', () => {
     assert.equal(detectNeedsTranslation('這是一段已經是繁體中文的測試段落，不需要再翻譯。'), false);
     assert.equal(detectNeedsTranslation('2026-12-26 23:45'), false);
     assert.equal(detectNeedsTranslation('https://example.com/chapter-42'), false);
+  });
+});
+
+describe('Settings migration', () => {
+  it('auto-migrates deprecated gemini-2.5-flash to gemini-3.5-flash-lite while keeping custom 3.x models', () => {
+    const migrated = mergeSettings({ provider: 'gemini', model: 'gemini-2.5-flash', apiKey: 'test-key' });
+    assert.equal(migrated.model, 'gemini-3.5-flash-lite');
+    assert.equal(migrated.apiKey, 'test-key');
+
+    const custom = mergeSettings({ provider: 'gemini', model: 'gemini-3.8-flash' });
+    assert.equal(custom.model, 'gemini-3.8-flash');
   });
 });

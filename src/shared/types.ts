@@ -86,9 +86,9 @@ export const PROVIDER_DEFAULTS: Record<
 > = {
   gemini: {
     label: 'Google Gemini（推薦・漫畫最準）',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-3.5-flash-lite',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-    models: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+    models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'],
   },
   openai: {
     label: 'OpenAI Vision',
@@ -98,7 +98,7 @@ export const PROVIDER_DEFAULTS: Record<
   },
   'openai-compatible': {
     label: '自訂 OpenAI 相容端點（OpenRouter / 本地）',
-    defaultModel: 'google/gemini-2.5-flash',
+    defaultModel: 'google/gemini-3.5-flash-lite',
     baseUrl: 'https://openrouter.ai/api/v1',
     models: [],
   },

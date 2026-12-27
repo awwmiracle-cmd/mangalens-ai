@@ -15,7 +15,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @name         MangaLens AI — 漫畫圖片與網頁自動翻譯（繁體中文）
 // @name:en      MangaLens AI — Manga Image & Web Auto-Translator
 // @namespace    https://github.com/awwmiracle-cmd/mangalens-ai
-// @version      1.0.0
+// @version      1.0.1
 // @description  自動識別網頁圖片、漫畫對白框與網頁文章的外語，保留原位排版與字型風格即時轉換為繁體中文（支援 Android Firefox/Edge、iPhone/iPad Safari 與電腦）
 // @author       MangaLens
 // @match        *://*/*

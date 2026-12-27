@@ -31,7 +31,7 @@
 1. 打開瀏覽器，在網址列輸入 `chrome://extensions`（Edge 為 `edge://extensions`）。
 2. 開啟右上角「**開發人員模式（Developer mode）**」。
 3. 點擊「**載入未封裝項目（Load unpacked）**」，選擇本專案的 `dist/chrome-extension` 資料夾。
-4. 點右上角拼圖圖示釘選 **MangaLens AI**，填入你的 **Google Gemini API Key**（推薦 `gemini-2.5-flash`，速度最快且直排漫畫座標最精準）或 OpenAI API Key，即可開始自動翻譯！
+4. 點右上角拼圖圖示釘選 **MangaLens AI**，填入你的 **Google Gemini API Key**（推薦 `gemini-3.5-flash-lite`，速度最快、免費額度高且直排漫畫座標精準）或 OpenAI API Key，即可開始自動翻譯！
 
 ### 2. iPhone / iPad（Safari 原生使用 — 免 Mac / Xcode）
 因為 Apple 系統限制 iOS 版 Chrome 無法安裝擴充功能，建議透過 iOS Safari + 免費開源腳本擴充功能使用：

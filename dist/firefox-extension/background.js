@@ -2,9 +2,9 @@
 var PROVIDER_DEFAULTS = {
   gemini: {
     label: "Google Gemini\uFF08\u63A8\u85A6\u30FB\u6F2B\u756B\u6700\u6E96\uFF09",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"]
+    models: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]
   },
   openai: {
     label: "OpenAI Vision",
@@ -14,7 +14,7 @@ var PROVIDER_DEFAULTS = {
   },
   "openai-compatible": {
     label: "\u81EA\u8A02 OpenAI \u76F8\u5BB9\u7AEF\u9EDE\uFF08OpenRouter / \u672C\u5730\uFF09",
-    defaultModel: "google/gemini-2.5-flash",
+    defaultModel: "google/gemini-3.5-flash-lite",
     baseUrl: "https://openrouter.ai/api/v1",
     models: []
   },
@@ -45,11 +45,21 @@ var DEFAULT_SETTINGS = {
 };
 
 // src/shared/transport.ts
+var DEPRECATED_GEMINI_MODELS = /* @__PURE__ */ new Set([
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-exp",
+  "gemini-1.5-flash",
+  "gemini-1.5-pro"
+]);
 function mergeSettings(raw) {
   const merged = {
     ...DEFAULT_SETTINGS,
     ...raw ?? {}
   };
+  if (merged.provider === "gemini" && DEPRECATED_GEMINI_MODELS.has(merged.model.trim())) {
+    merged.model = PROVIDER_DEFAULTS.gemini.defaultModel;
+  }
   if (!merged.model && merged.provider && PROVIDER_DEFAULTS[merged.provider]) {
     merged.model = PROVIDER_DEFAULTS[merged.provider].defaultModel;
   }
