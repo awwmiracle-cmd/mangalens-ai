@@ -916,6 +916,41 @@ async function runDemoDom(
 // Live Cloud Multimodal Vision + DOM Translators
 // ============================================================================
 
+async function postWithIncognitoFallback(
+  transport: PlatformTransport,
+  url: string,
+  headers: Record<string, string>,
+  body: Record<string, unknown>,
+  incognitoMode: boolean,
+  timeoutMs: number
+) {
+  const payload = incognitoMode ? { ...body, store: false } : body;
+  const resp = await transport.httpRequest({
+    url,
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+    timeoutMs,
+  });
+
+  // If a legacy/custom endpoint rejects the optional `store` field with 400, seamlessly retry without it
+  if (
+    !resp.ok &&
+    resp.status === 400 &&
+    incognitoMode &&
+    /\bstore\b/i.test(resp.text || resp.error || '')
+  ) {
+    return transport.httpRequest({
+      url,
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      timeoutMs,
+    });
+  }
+  return resp;
+}
+
 async function callGeminiVision(
   payload: ImageTranslationPayload,
   settings: MangaLensSettings,
@@ -928,7 +963,7 @@ async function callGeminiVision(
     throw new Error('請先在 MangaLens 設定中填入 Google Gemini API Key。');
   }
 
-  const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
   const body = {
     systemInstruction: {
       parts: [{ text: buildVisionSystemPrompt(settings.style, settings.translateSfx) }],
@@ -953,13 +988,17 @@ async function callGeminiVision(
     },
   };
 
-  const resp = await transport.httpRequest({
+  const resp = await postWithIncognitoFallback(
+    transport,
     url,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    timeoutMs: 45000,
-  });
+    {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body,
+    settings.incognitoMode,
+    45000
+  );
 
   if (!resp.ok) {
     let detail = resp.error || resp.text.slice(0, 220);
@@ -1049,13 +1088,14 @@ async function callOpenAiCompatibleVision(
     ],
   };
 
-  const resp = await transport.httpRequest({
-    url: `${baseUrl}/chat/completions`,
-    method: 'POST',
+  const resp = await postWithIncognitoFallback(
+    transport,
+    `${baseUrl}/chat/completions`,
     headers,
-    body: JSON.stringify(body),
-    timeoutMs: 50000,
-  });
+    body,
+    settings.incognitoMode && !isCustom,
+    50000
+  );
 
   if (!resp.ok) {
     let detail = resp.error || resp.text.slice(0, 220);
@@ -1116,21 +1156,25 @@ export async function translateDomBatchWithProvider(
     const apiKey = settings.apiKey.trim();
     if (!apiKey) throw new Error('請先設定 Gemini API Key。');
 
-    const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const resp = await transport.httpRequest({
+    const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+    const resp = await postWithIncognitoFallback(
+      transport,
       url,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      {
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: 'user', parts: [{ text: userContent }] }],
         generationConfig: {
           responseMimeType: 'application/json',
           responseSchema: GEMINI_DOM_SCHEMA,
         },
-      }),
-      timeoutMs: 30000,
-    });
+      },
+      settings.incognitoMode,
+      30000
+    );
 
     if (!resp.ok) {
       throw new Error(`Gemini 文字翻譯錯誤 (${resp.status})：${resp.text.slice(0, 180)}`);
@@ -1154,11 +1198,11 @@ export async function translateDomBatchWithProvider(
     headers.Authorization = `Bearer ${settings.apiKey.trim()}`;
   }
 
-  const resp = await transport.httpRequest({
-    url: `${baseUrl}/chat/completions`,
-    method: 'POST',
+  const resp = await postWithIncognitoFallback(
+    transport,
+    `${baseUrl}/chat/completions`,
     headers,
-    body: JSON.stringify({
+    {
       model,
       temperature: 0.15,
       response_format: { type: 'json_object' },
@@ -1166,9 +1210,10 @@ export async function translateDomBatchWithProvider(
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userContent },
       ],
-    }),
-    timeoutMs: 30000,
-  });
+    },
+    settings.incognitoMode && !isCustom,
+    30000
+  );
 
   if (!resp.ok) {
     throw new Error(`文字翻譯錯誤 (${resp.status})：${resp.text.slice(0, 180)}`);

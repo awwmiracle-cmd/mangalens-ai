@@ -78,6 +78,7 @@ export interface MangaLensSettings {
   maxConcurrency: number;
   showOriginalOnHover: boolean;
   fontScale: number;
+  incognitoMode: boolean;
 }
 
 export const PROVIDER_DEFAULTS: Record<
@@ -133,6 +134,7 @@ export const DEFAULT_SETTINGS: MangaLensSettings = {
   maxConcurrency: 2,
   showOriginalOnHover: true,
   fontScale: 1.0,
+  incognitoMode: true,
 };
 
 export interface FetchImagePayload {

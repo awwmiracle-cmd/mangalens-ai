@@ -77,7 +77,8 @@ ${getStyleDirective(style)}
     minImageSize: 150,
     maxConcurrency: 2,
     showOriginalOnHover: true,
-    fontScale: 1
+    fontScale: 1,
+    incognitoMode: true
   };
 
   // src/shared/providers.ts
@@ -168,6 +169,26 @@ ${getStyleDirective(style)}
       };
     });
   }
+  async function postWithIncognitoFallback(transport, url, headers, body, incognitoMode, timeoutMs) {
+    const payload = incognitoMode ? { ...body, store: false } : body;
+    const resp = await transport.httpRequest({
+      url,
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      timeoutMs
+    });
+    if (!resp.ok && resp.status === 400 && incognitoMode && /\bstore\b/i.test(resp.text || resp.error || "")) {
+      return transport.httpRequest({
+        url,
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        timeoutMs
+      });
+    }
+    return resp;
+  }
   async function translateDomBatchWithProvider(items, settings, transport) {
     if (items.length === 0) return [];
     if (settings.provider === "demo") {
@@ -179,21 +200,25 @@ ${getStyleDirective(style)}
       const model2 = settings.model.trim() || PROVIDER_DEFAULTS.gemini.defaultModel;
       const apiKey = settings.apiKey.trim();
       if (!apiKey) throw new Error("\u8ACB\u5148\u8A2D\u5B9A Gemini API Key\u3002");
-      const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model2)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const resp2 = await transport.httpRequest({
+      const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model2)}:generateContent`;
+      const resp2 = await postWithIncognitoFallback(
+        transport,
         url,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: userContent }] }],
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: GEMINI_DOM_SCHEMA
           }
-        }),
-        timeoutMs: 3e4
-      });
+        },
+        settings.incognitoMode,
+        3e4
+      );
       if (!resp2.ok) {
         throw new Error(`Gemini \u6587\u5B57\u7FFB\u8B6F\u932F\u8AA4 (${resp2.status})\uFF1A${resp2.text.slice(0, 180)}`);
       }
@@ -209,11 +234,11 @@ ${getStyleDirective(style)}
     if (settings.apiKey.trim()) {
       headers.Authorization = `Bearer ${settings.apiKey.trim()}`;
     }
-    const resp = await transport.httpRequest({
-      url: `${baseUrl}/chat/completions`,
-      method: "POST",
+    const resp = await postWithIncognitoFallback(
+      transport,
+      `${baseUrl}/chat/completions`,
       headers,
-      body: JSON.stringify({
+      {
         model,
         temperature: 0.15,
         response_format: { type: "json_object" },
@@ -221,9 +246,10 @@ ${getStyleDirective(style)}
           { role: "system", content: systemPrompt },
           { role: "user", content: userContent }
         ]
-      }),
-      timeoutMs: 3e4
-    });
+      },
+      settings.incognitoMode && !isCustom,
+      3e4
+    );
     if (!resp.ok) {
       throw new Error(`\u6587\u5B57\u7FFB\u8B6F\u932F\u8AA4 (${resp.status})\uFF1A${resp.text.slice(0, 180)}`);
     }
@@ -330,6 +356,7 @@ ${getStyleDirective(style)}
       scope: $("scope").value,
       orientationPref: $("orientationPref").value,
       domDisplayMode: $("domDisplayMode").value,
+      incognitoMode: $("incognitoMode").checked,
       translateSfx: $("translateSfx").checked,
       showFloatingPill: $("showFloatingPill").checked
     };
@@ -344,6 +371,7 @@ ${getStyleDirective(style)}
     $("scope").value = s.scope;
     $("orientationPref").value = s.orientationPref;
     $("domDisplayMode").value = s.domDisplayMode;
+    $("incognitoMode").checked = s.incognitoMode;
     $("translateSfx").checked = s.translateSfx;
     $("showFloatingPill").checked = s.showFloatingPill;
     updateProviderVisibility(s.provider);

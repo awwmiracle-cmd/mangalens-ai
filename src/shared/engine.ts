@@ -73,6 +73,7 @@ export class MangaLensEngine {
 
   async init(): Promise<void> {
     this.settings = await this.transport.loadSettings();
+    this.cache.setIncognito(this.settings.incognitoMode);
     this.ui.mount();
     this.bindGlobalEvents();
 
@@ -190,6 +191,9 @@ export class MangaLensEngine {
 
   private handleSettingsTransition(prev: MangaLensSettings, next: MangaLensSettings): void {
     this.stats.lastError = null;
+    if (prev.incognitoMode !== next.incognitoMode) {
+      this.cache.setIncognito(next.incognitoMode);
+    }
 
     const styleOrProviderChanged =
       prev.style !== next.style ||

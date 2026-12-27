@@ -6,10 +6,16 @@ import {
   mapTileRegionToFullImage,
   mergeTiledRegions,
 } from '../src/shared/image-capture';
-import { computeBoxIoU, normalizeBox2d, parseVisionResponse } from '../src/shared/providers';
+import {
+  computeBoxIoU,
+  normalizeBox2d,
+  parseVisionResponse,
+  translateImageWithProvider,
+} from '../src/shared/providers';
+import { TranslationCache } from '../src/shared/cache';
 import { layoutVerticalColumns, tokenizeVerticalText } from '../src/shared/typesetter';
 import { mergeSettings } from '../src/shared/transport';
-import type { TextRegion } from '../src/shared/types';
+import type { HttpProxyRequest, PlatformTransport, TextRegion } from '../src/shared/types';
 
 describe('Vision JSON parsing & bounding box normalization', () => {
   it('parses fenced JSON, normalizes 0..1 float boxes, and respects translateSfx flag', () => {
@@ -144,5 +150,102 @@ describe('Settings migration', () => {
 
     const custom = mergeSettings({ provider: 'gemini', model: 'gemini-3.8-flash' });
     assert.equal(custom.model, 'gemini-3.8-flash');
+    assert.equal(custom.incognitoMode, true);
+  });
+});
+
+describe('Incognito Mode privacy guarantees', () => {
+  it('sends store:false and x-goog-api-key header on Gemini and retries cleanly if an endpoint rejects store', async () => {
+    const calls: HttpProxyRequest[] = [];
+    const mockTransport: PlatformTransport = {
+      platformName: 'demo-browser',
+      async loadSettings() {
+        return mergeSettings();
+      },
+      async saveSettings(p) {
+        return mergeSettings(p);
+      },
+      async fetchImageAsDataUrl() {
+        return { ok: false };
+      },
+      async httpRequest(req) {
+        calls.push(req);
+        if (calls.length === 1) {
+          return {
+            ok: false,
+            status: 400,
+            text: '{"error":{"message":"Invalid JSON payload received. Unknown name \\"store\\""}}',
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        detectedLanguage: 'ja',
+                        regions: [
+                          {
+                            box_2d: [100, 100, 400, 400],
+                            originalText: 'テスト',
+                            translatedText: '測試',
+                            orientation: 'vertical',
+                            regionType: 'speech_bubble',
+                            fontStyle: 'manga_dialogue',
+                            textColor: '#111111',
+                            bgColor: '#ffffff',
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        };
+      },
+    };
+
+    const settings = mergeSettings({
+      provider: 'gemini',
+      apiKey: 'secret-key-123',
+      incognitoMode: true,
+    });
+
+    const result = await translateImageWithProvider(
+      { base64Data: 'AAAA', mimeType: 'image/jpeg', width: 200, height: 200 },
+      settings,
+      mockTransport
+    );
+
+    assert.equal(result.regions.length, 1);
+    assert.equal(calls.length, 2);
+    // API key stays in header, never leaked in URL query string
+    assert.equal(calls[0].url.includes('secret-key-123'), false);
+    assert.equal(calls[0].headers?.['x-goog-api-key'], 'secret-key-123');
+    // First attempt sends store:false, second retries cleanly without store
+    assert.equal(JSON.parse(calls[0].body || '{}').store, false);
+    assert.equal('store' in JSON.parse(calls[1].body || '{}'), false);
+  });
+
+  it('keeps TranslationCache volatile-only in incognito mode', async () => {
+    const cache = new TranslationCache();
+    cache.setIncognito(true);
+    assert.equal(cache.isIncognito(), true);
+    await cache.set('k1', {
+      regions: [],
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      elapsedMs: 10,
+    });
+    const hit = await cache.get('k1');
+    assert.ok(hit?.fromCache);
+    await cache.clear();
+    assert.equal(await cache.get('k1'), null);
   });
 });

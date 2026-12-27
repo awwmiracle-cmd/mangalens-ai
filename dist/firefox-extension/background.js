@@ -41,7 +41,8 @@ var DEFAULT_SETTINGS = {
   minImageSize: 150,
   maxConcurrency: 2,
   showOriginalOnHover: true,
-  fontScale: 1
+  fontScale: 1,
+  incognitoMode: true
 };
 
 // src/shared/transport.ts

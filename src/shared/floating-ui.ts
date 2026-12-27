@@ -123,7 +123,7 @@ export class FloatingUI {
         <div class="ml-brand">
           <span class="ml-logo">譯</span>
           <div>
-            <div class="ml-title">MangaLens AI</div>
+            <div class="ml-title">MangaLens AI ${s.incognitoMode ? '<span class="ml-incog-tag">無痕</span>' : ''}</div>
             <div class="ml-sub">${PROVIDER_DEFAULTS[s.provider].label}</div>
           </div>
         </div>
@@ -165,7 +165,9 @@ export class FloatingUI {
 
       <div class="ml-quick-row">
         <button type="button" class="ml-sec-btn" data-act="scan-now">掃描目前畫面圖片</button>
-        <button type="button" class="ml-sec-btn" data-act="clear-cache">清除快取重譯</button>
+        <button type="button" class="ml-sec-btn ${s.incognitoMode ? 'is-incog' : ''}" data-act="toggle-incognito">
+          ${s.incognitoMode ? '無痕模式：開' : '無痕模式：關'}
+        </button>
       </div>
 
       <div class="ml-group">
@@ -273,6 +275,10 @@ export class FloatingUI {
 
       <div class="ml-checks">
         <label class="ml-check">
+          <input type="checkbox" ${s.incognitoMode ? 'checked' : ''} data-field="incognitoMode" />
+          <span>無痕模式（不存本地快取，並停用 API 記錄）</span>
+        </label>
+        <label class="ml-check">
           <input type="checkbox" ${s.translateSfx ? 'checked' : ''} data-field="translateSfx" />
           <span>同時翻譯漫畫擬聲詞（SFX）</span>
         </label>
@@ -286,6 +292,7 @@ export class FloatingUI {
         <button type="button" class="ml-cta is-on" data-act="save-settings">儲存設定</button>
         <button type="button" class="ml-sec-btn" data-act="test-api">測試連線</button>
       </div>
+      <button type="button" class="ml-sec-btn" data-act="clear-cache">清除快取並重新翻譯</button>
 
       ${
         this.testStatusText
@@ -318,6 +325,11 @@ export class FloatingUI {
 
     root.querySelector('[data-act="scan-now"]')?.addEventListener('click', () => {
       this.actions.onScanNow();
+    });
+
+    root.querySelector('[data-act="toggle-incognito"]')?.addEventListener('click', () => {
+      const next = !this.getSettings().incognitoMode;
+      void this.actions.onUpdateSettings({ incognitoMode: next });
     });
 
     root.querySelector('[data-act="clear-cache"]')?.addEventListener('click', () => {
@@ -406,6 +418,9 @@ export class FloatingUI {
 
     const style = root.querySelector<HTMLSelectElement>('select[data-field="style"]')?.value as MangaLensSettings['style'] | undefined;
     if (style) partial.style = style;
+
+    const incog = root.querySelector<HTMLInputElement>('input[data-field="incognitoMode"]');
+    if (incog) partial.incognitoMode = incog.checked;
 
     const sfx = root.querySelector<HTMLInputElement>('input[data-field="translateSfx"]');
     if (sfx) partial.translateSfx = sfx.checked;
@@ -604,7 +619,16 @@ const UI_STYLES = `
     display: inline-flex; align-items: center; justify-content: center;
     font-weight: 900; font-size: 15px; color: #fff;
   }
-  .ml-title { font-weight: 800; font-size: 14px; line-height: 1.2; }
+  .ml-title { font-weight: 800; font-size: 14px; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
+  .ml-incog-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(168, 85, 247, 0.25);
+    border: 1px solid rgba(192, 132, 252, 0.55);
+    color: #e9d5ff;
+  }
   .ml-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
   .ml-icon-btn {
     width: 28px; height: 28px; border-radius: 8px; border: 0;
@@ -678,6 +702,11 @@ const UI_STYLES = `
     background: rgba(245, 158, 11, 0.22);
     border-color: rgba(251, 191, 36, 0.6);
     color: #fde68a;
+  }
+  .ml-sec-btn.is-incog {
+    background: rgba(168, 85, 247, 0.2);
+    border-color: rgba(192, 132, 252, 0.55);
+    color: #e9d5ff;
   }
 
   .ml-group { display: flex; flex-direction: column; gap: 5px; }

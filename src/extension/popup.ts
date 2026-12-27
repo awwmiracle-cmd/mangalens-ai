@@ -74,6 +74,7 @@ function readFormSettings(): Partial<MangaLensSettings> {
     scope: $<HTMLSelectElement>('scope').value as MangaLensSettings['scope'],
     orientationPref: $<HTMLSelectElement>('orientationPref').value as MangaLensSettings['orientationPref'],
     domDisplayMode: $<HTMLSelectElement>('domDisplayMode').value as MangaLensSettings['domDisplayMode'],
+    incognitoMode: $<HTMLInputElement>('incognitoMode').checked,
     translateSfx: $<HTMLInputElement>('translateSfx').checked,
     showFloatingPill: $<HTMLInputElement>('showFloatingPill').checked,
   };
@@ -89,6 +90,7 @@ function fillForm(s: MangaLensSettings): void {
   $<HTMLSelectElement>('scope').value = s.scope;
   $<HTMLSelectElement>('orientationPref').value = s.orientationPref;
   $<HTMLSelectElement>('domDisplayMode').value = s.domDisplayMode;
+  $<HTMLInputElement>('incognitoMode').checked = s.incognitoMode;
   $<HTMLInputElement>('translateSfx').checked = s.translateSfx;
   $<HTMLInputElement>('showFloatingPill').checked = s.showFloatingPill;
   updateProviderVisibility(s.provider);

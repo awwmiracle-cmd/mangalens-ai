@@ -13,6 +13,18 @@ interface CacheRecord {
 export class TranslationCache {
   private mem = new Map<string, VisionTranslationResult>();
   private dbPromise: Promise<IDBDatabase | null> | null = null;
+  private incognito = true;
+
+  setIncognito(enabled: boolean): void {
+    this.incognito = enabled;
+    if (enabled) {
+      void this.purgeDiskCache();
+    }
+  }
+
+  isIncognito(): boolean {
+    return this.incognito;
+  }
 
   private openDb(): Promise<IDBDatabase | null> {
     if (this.dbPromise) return this.dbPromise;
@@ -43,6 +55,8 @@ export class TranslationCache {
     const hit = this.mem.get(key);
     if (hit) return { ...hit, fromCache: true };
 
+    if (this.incognito) return null;
+
     const db = await this.openDb();
     if (!db) return null;
 
@@ -69,10 +83,13 @@ export class TranslationCache {
 
   async set(key: string, value: VisionTranslationResult): Promise<void> {
     this.mem.set(key, value);
-    if (this.mem.size > MAX_ENTRIES) {
+    if (this.mem.size > (this.incognito ? 40 : MAX_ENTRIES)) {
       const oldestKey = this.mem.keys().next().value;
       if (oldestKey) this.mem.delete(oldestKey);
     }
+
+    // In incognito mode, NEVER persist anything to disk (IndexedDB)
+    if (this.incognito) return;
 
     const db = await this.openDb();
     if (!db) return;
@@ -90,21 +107,30 @@ export class TranslationCache {
     });
   }
 
+  async purgeDiskCache(): Promise<void> {
+    if (typeof indexedDB === 'undefined') return;
+    try {
+      const db = await this.openDb();
+      if (db) {
+        await new Promise<void>((resolve) => {
+          try {
+            const tx = db.transaction(STORE_NAME, 'readwrite');
+            tx.objectStore(STORE_NAME).clear();
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch {
+            resolve();
+          }
+        });
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   async clear(): Promise<void> {
     this.mem.clear();
-    const db = await this.openDb();
-    if (!db) return;
-
-    await new Promise<void>((resolve) => {
-      try {
-        const tx = db.transaction(STORE_NAME, 'readwrite');
-        tx.objectStore(STORE_NAME).clear();
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => resolve();
-      } catch {
-        resolve();
-      }
-    });
+    await this.purgeDiskCache();
   }
 }
 

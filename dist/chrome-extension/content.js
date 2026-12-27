@@ -7,6 +7,16 @@
   var TranslationCache = class {
     mem = /* @__PURE__ */ new Map();
     dbPromise = null;
+    incognito = true;
+    setIncognito(enabled) {
+      this.incognito = enabled;
+      if (enabled) {
+        void this.purgeDiskCache();
+      }
+    }
+    isIncognito() {
+      return this.incognito;
+    }
     openDb() {
       if (this.dbPromise) return this.dbPromise;
       if (typeof indexedDB === "undefined") {
@@ -34,6 +44,7 @@
     async get(key) {
       const hit = this.mem.get(key);
       if (hit) return { ...hit, fromCache: true };
+      if (this.incognito) return null;
       const db = await this.openDb();
       if (!db) return null;
       return new Promise((resolve) => {
@@ -58,10 +69,11 @@
     }
     async set(key, value) {
       this.mem.set(key, value);
-      if (this.mem.size > MAX_ENTRIES) {
+      if (this.mem.size > (this.incognito ? 40 : MAX_ENTRIES)) {
         const oldestKey = this.mem.keys().next().value;
         if (oldestKey) this.mem.delete(oldestKey);
       }
+      if (this.incognito) return;
       const db = await this.openDb();
       if (!db) return;
       await new Promise((resolve) => {
@@ -76,20 +88,28 @@
         }
       });
     }
+    async purgeDiskCache() {
+      if (typeof indexedDB === "undefined") return;
+      try {
+        const db = await this.openDb();
+        if (db) {
+          await new Promise((resolve) => {
+            try {
+              const tx = db.transaction(STORE_NAME, "readwrite");
+              tx.objectStore(STORE_NAME).clear();
+              tx.oncomplete = () => resolve();
+              tx.onerror = () => resolve();
+            } catch {
+              resolve();
+            }
+          });
+        }
+      } catch {
+      }
+    }
     async clear() {
       this.mem.clear();
-      const db = await this.openDb();
-      if (!db) return;
-      await new Promise((resolve) => {
-        try {
-          const tx = db.transaction(STORE_NAME, "readwrite");
-          tx.objectStore(STORE_NAME).clear();
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
-        } catch {
-          resolve();
-        }
-      });
+      await this.purgeDiskCache();
     }
   };
   function hashString(input) {
@@ -241,7 +261,8 @@ ${getStyleDirective(style)}
     minImageSize: 150,
     maxConcurrency: 2,
     showOriginalOnHover: true,
-    fontScale: 1
+    fontScale: 1,
+    incognitoMode: true
   };
 
   // src/shared/providers.ts
@@ -1049,6 +1070,26 @@ ${getStyleDirective(style)}
       };
     });
   }
+  async function postWithIncognitoFallback(transport, url, headers, body, incognitoMode, timeoutMs) {
+    const payload = incognitoMode ? { ...body, store: false } : body;
+    const resp = await transport.httpRequest({
+      url,
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      timeoutMs
+    });
+    if (!resp.ok && resp.status === 400 && incognitoMode && /\bstore\b/i.test(resp.text || resp.error || "")) {
+      return transport.httpRequest({
+        url,
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        timeoutMs
+      });
+    }
+    return resp;
+  }
   async function callGeminiVision(payload, settings, transport) {
     const started = performance.now();
     const model = settings.model.trim() || PROVIDER_DEFAULTS.gemini.defaultModel;
@@ -1056,7 +1097,7 @@ ${getStyleDirective(style)}
     if (!apiKey) {
       throw new Error("\u8ACB\u5148\u5728 MangaLens \u8A2D\u5B9A\u4E2D\u586B\u5165 Google Gemini API Key\u3002");
     }
-    const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
       systemInstruction: {
         parts: [{ text: buildVisionSystemPrompt(settings.style, settings.translateSfx) }]
@@ -1080,13 +1121,17 @@ ${getStyleDirective(style)}
         responseSchema: GEMINI_VISION_SCHEMA
       }
     };
-    const resp = await transport.httpRequest({
+    const resp = await postWithIncognitoFallback(
+      transport,
       url,
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      timeoutMs: 45e3
-    });
+      {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body,
+      settings.incognitoMode,
+      45e3
+    );
     if (!resp.ok) {
       let detail = resp.error || resp.text.slice(0, 220);
       try {
@@ -1153,13 +1198,14 @@ ${getStyleDirective(style)}
         }
       ]
     };
-    const resp = await transport.httpRequest({
-      url: `${baseUrl}/chat/completions`,
-      method: "POST",
+    const resp = await postWithIncognitoFallback(
+      transport,
+      `${baseUrl}/chat/completions`,
       headers,
-      body: JSON.stringify(body),
-      timeoutMs: 5e4
-    });
+      body,
+      settings.incognitoMode && !isCustom,
+      5e4
+    );
     if (!resp.ok) {
       let detail = resp.error || resp.text.slice(0, 220);
       try {
@@ -1203,21 +1249,25 @@ ${getStyleDirective(style)}
       const model2 = settings.model.trim() || PROVIDER_DEFAULTS.gemini.defaultModel;
       const apiKey = settings.apiKey.trim();
       if (!apiKey) throw new Error("\u8ACB\u5148\u8A2D\u5B9A Gemini API Key\u3002");
-      const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model2)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const resp2 = await transport.httpRequest({
+      const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model2)}:generateContent`;
+      const resp2 = await postWithIncognitoFallback(
+        transport,
         url,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: "user", parts: [{ text: userContent }] }],
           generationConfig: {
             responseMimeType: "application/json",
             responseSchema: GEMINI_DOM_SCHEMA
           }
-        }),
-        timeoutMs: 3e4
-      });
+        },
+        settings.incognitoMode,
+        3e4
+      );
       if (!resp2.ok) {
         throw new Error(`Gemini \u6587\u5B57\u7FFB\u8B6F\u932F\u8AA4 (${resp2.status})\uFF1A${resp2.text.slice(0, 180)}`);
       }
@@ -1233,11 +1283,11 @@ ${getStyleDirective(style)}
     if (settings.apiKey.trim()) {
       headers.Authorization = `Bearer ${settings.apiKey.trim()}`;
     }
-    const resp = await transport.httpRequest({
-      url: `${baseUrl}/chat/completions`,
-      method: "POST",
+    const resp = await postWithIncognitoFallback(
+      transport,
+      `${baseUrl}/chat/completions`,
       headers,
-      body: JSON.stringify({
+      {
         model,
         temperature: 0.15,
         response_format: { type: "json_object" },
@@ -1245,9 +1295,10 @@ ${getStyleDirective(style)}
           { role: "system", content: systemPrompt },
           { role: "user", content: userContent }
         ]
-      }),
-      timeoutMs: 3e4
-    });
+      },
+      settings.incognitoMode && !isCustom,
+      3e4
+    );
     if (!resp.ok) {
       throw new Error(`\u6587\u5B57\u7FFB\u8B6F\u932F\u8AA4 (${resp.status})\uFF1A${resp.text.slice(0, 180)}`);
     }
@@ -1595,7 +1646,7 @@ ${getStyleDirective(style)}
         <div class="ml-brand">
           <span class="ml-logo">\u8B6F</span>
           <div>
-            <div class="ml-title">MangaLens AI</div>
+            <div class="ml-title">MangaLens AI ${s.incognitoMode ? '<span class="ml-incog-tag">\u7121\u75D5</span>' : ""}</div>
             <div class="ml-sub">${PROVIDER_DEFAULTS[s.provider].label}</div>
           </div>
         </div>
@@ -1630,7 +1681,9 @@ ${getStyleDirective(style)}
 
       <div class="ml-quick-row">
         <button type="button" class="ml-sec-btn" data-act="scan-now">\u6383\u63CF\u76EE\u524D\u756B\u9762\u5716\u7247</button>
-        <button type="button" class="ml-sec-btn" data-act="clear-cache">\u6E05\u9664\u5FEB\u53D6\u91CD\u8B6F</button>
+        <button type="button" class="ml-sec-btn ${s.incognitoMode ? "is-incog" : ""}" data-act="toggle-incognito">
+          ${s.incognitoMode ? "\u7121\u75D5\u6A21\u5F0F\uFF1A\u958B" : "\u7121\u75D5\u6A21\u5F0F\uFF1A\u95DC"}
+        </button>
       </div>
 
       <div class="ml-group">
@@ -1718,6 +1771,10 @@ ${getStyleDirective(style)}
 
       <div class="ml-checks">
         <label class="ml-check">
+          <input type="checkbox" ${s.incognitoMode ? "checked" : ""} data-field="incognitoMode" />
+          <span>\u7121\u75D5\u6A21\u5F0F\uFF08\u4E0D\u5B58\u672C\u5730\u5FEB\u53D6\uFF0C\u4E26\u505C\u7528 API \u8A18\u9304\uFF09</span>
+        </label>
+        <label class="ml-check">
           <input type="checkbox" ${s.translateSfx ? "checked" : ""} data-field="translateSfx" />
           <span>\u540C\u6642\u7FFB\u8B6F\u6F2B\u756B\u64EC\u8072\u8A5E\uFF08SFX\uFF09</span>
         </label>
@@ -1731,6 +1788,7 @@ ${getStyleDirective(style)}
         <button type="button" class="ml-cta is-on" data-act="save-settings">\u5132\u5B58\u8A2D\u5B9A</button>
         <button type="button" class="ml-sec-btn" data-act="test-api">\u6E2C\u8A66\u9023\u7DDA</button>
       </div>
+      <button type="button" class="ml-sec-btn" data-act="clear-cache">\u6E05\u9664\u5FEB\u53D6\u4E26\u91CD\u65B0\u7FFB\u8B6F</button>
 
       ${this.testStatusText ? `<div class="ml-alert ${this.testStatusOk ? "ok" : "err"}">${escapeHtml(this.testStatusText)}</div>` : ""}
       <div class="ml-footnote">\u57F7\u884C\u74B0\u5883\uFF1A${this.transport.platformName} \xB7 \u5FEB\u6377\u9375 Alt+M \u958B\u95DC / Alt+O \u5C0D\u7167\u539F\u5716</div>
@@ -1753,6 +1811,10 @@ ${getStyleDirective(style)}
       });
       root.querySelector('[data-act="scan-now"]')?.addEventListener("click", () => {
         this.actions.onScanNow();
+      });
+      root.querySelector('[data-act="toggle-incognito"]')?.addEventListener("click", () => {
+        const next = !this.getSettings().incognitoMode;
+        void this.actions.onUpdateSettings({ incognitoMode: next });
       });
       root.querySelector('[data-act="clear-cache"]')?.addEventListener("click", () => {
         void this.actions.onClearCacheAndRetranslate();
@@ -1827,6 +1889,8 @@ ${getStyleDirective(style)}
       if (customBaseUrl !== void 0) partial.customBaseUrl = customBaseUrl.trim();
       const style = root.querySelector('select[data-field="style"]')?.value;
       if (style) partial.style = style;
+      const incog = root.querySelector('input[data-field="incognitoMode"]');
+      if (incog) partial.incognitoMode = incog.checked;
       const sfx = root.querySelector('input[data-field="translateSfx"]');
       if (sfx) partial.translateSfx = sfx.checked;
       const hover = root.querySelector('input[data-field="showOriginalOnHover"]');
@@ -2011,7 +2075,16 @@ ${getStyleDirective(style)}
     display: inline-flex; align-items: center; justify-content: center;
     font-weight: 900; font-size: 15px; color: #fff;
   }
-  .ml-title { font-weight: 800; font-size: 14px; line-height: 1.2; }
+  .ml-title { font-weight: 800; font-size: 14px; line-height: 1.2; display: flex; align-items: center; gap: 6px; }
+  .ml-incog-tag {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(168, 85, 247, 0.25);
+    border: 1px solid rgba(192, 132, 252, 0.55);
+    color: #e9d5ff;
+  }
   .ml-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
   .ml-icon-btn {
     width: 28px; height: 28px; border-radius: 8px; border: 0;
@@ -2085,6 +2158,11 @@ ${getStyleDirective(style)}
     background: rgba(245, 158, 11, 0.22);
     border-color: rgba(251, 191, 36, 0.6);
     color: #fde68a;
+  }
+  .ml-sec-btn.is-incog {
+    background: rgba(168, 85, 247, 0.2);
+    border-color: rgba(192, 132, 252, 0.55);
+    color: #e9d5ff;
   }
 
   .ml-group { display: flex; flex-direction: column; gap: 5px; }
@@ -3733,6 +3811,7 @@ ${getStyleDirective(style)}
     statusListeners = /* @__PURE__ */ new Set();
     async init() {
       this.settings = await this.transport.loadSettings();
+      this.cache.setIncognito(this.settings.incognitoMode);
       this.ui.mount();
       this.bindGlobalEvents();
       if (this.transport.onSettingsChanged) {
@@ -3829,6 +3908,9 @@ ${getStyleDirective(style)}
     }
     handleSettingsTransition(prev, next) {
       this.stats.lastError = null;
+      if (prev.incognitoMode !== next.incognitoMode) {
+        this.cache.setIncognito(next.incognitoMode);
+      }
       const styleOrProviderChanged = prev.style !== next.style || prev.provider !== next.provider || prev.model !== next.model || prev.translateSfx !== next.translateSfx;
       const layoutOnlyChanged = prev.orientationPref !== next.orientationPref || prev.fontScale !== next.fontScale;
       if (prev.domDisplayMode !== next.domDisplayMode) {

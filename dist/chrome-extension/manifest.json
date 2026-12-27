@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "MangaLens AI — 漫畫圖片與網頁自動翻譯（繁體中文）",
   "short_name": "MangaLens",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "自動識別畫面中的圖片、漫畫對白框與網頁外語，原位抹字並保留字型與直/橫排排版，即時轉換成台灣繁體中文（亦支援香港繁體/廣東話）。",
   "permissions": [
     "storage",
