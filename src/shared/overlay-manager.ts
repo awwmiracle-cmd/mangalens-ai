@@ -80,12 +80,14 @@ export class OverlayManager {
         position: absolute;
         pointer-events: none;
         box-sizing: border-box;
+        overflow: hidden;
         transition: opacity 160ms ease;
       }
       .ml-canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
         display: block;
-        width: 100%;
-        height: 100%;
         pointer-events: none;
         user-select: none;
         -webkit-user-select: none;
@@ -433,25 +435,33 @@ export class OverlayManager {
           const payload = encodeTilePayload(captured.canvas, tiles[0], captured.demoId);
           result = await translateImageWithProvider(payload, settings, this.transport);
         } else {
-          // Tall webtoon strip: translate overlapping tiles and merge seamlessly!
+          // Tall webtoon strip: translate overlapping tiles IN PARALLEL (up to 3 concurrent) for ~3x faster speed!
           const started = performance.now();
-          const tileResults: TextRegion[][] = [];
           let detectedLanguage: string | undefined;
+          const tileResults: TextRegion[][] = new Array(tiles.length);
+          let nextIdx = 0;
+          const workerCount = Math.min(3, tiles.length);
 
-          for (const tile of tiles) {
-            const payload = encodeTilePayload(captured.canvas, tile, captured.demoId);
-            const tileRes = await translateImageWithProvider(payload, settings, this.transport);
-            if (!detectedLanguage && tileRes.detectedLanguage) {
-              detectedLanguage = tileRes.detectedLanguage;
-            }
-            tileResults.push(
-              tileRes.regions.map((r) => mapTileRegionToFullImage(r, tile, captured.naturalHeight))
-            );
-          }
+          await Promise.all(
+            Array.from({ length: workerCount }, async () => {
+              while (nextIdx < tiles.length) {
+                const idx = nextIdx++;
+                const tile = tiles[idx];
+                const payload = encodeTilePayload(captured.canvas, tile, captured.demoId);
+                const tileRes = await translateImageWithProvider(payload, settings, this.transport);
+                if (!detectedLanguage && tileRes.detectedLanguage) {
+                  detectedLanguage = tileRes.detectedLanguage;
+                }
+                tileResults[idx] = tileRes.regions.map((r) =>
+                  mapTileRegionToFullImage(r, tile, captured.naturalHeight)
+                );
+              }
+            })
+          );
 
           result = {
             detectedLanguage,
-            regions: mergeTiledRegions(tileResults),
+            regions: mergeTiledRegions(tileResults.filter(Boolean)),
             provider: settings.provider,
             model: settings.model,
             elapsedMs: Math.round(performance.now() - started),
@@ -511,7 +521,7 @@ export class OverlayManager {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(ov.sourceCanvas, 0, 0);
 
-    // 2. Erase original foreign text regions (bubble-aware border protection + diffusion inpainting)
+    // 2. Erase original foreign text regions (pixel-level closed bubble auto-snapper + diffusion inpainting)
     const cleanedList = ov.result.regions.map((region) => eraseTextRegion(ctx, w, h, region));
 
     // 3. Typeset Traditional Chinese matching original orientation, font style, color & proportions
@@ -560,7 +570,6 @@ export class OverlayManager {
     }
 
     if (ov.status === 'empty') {
-      // No foreign text detected in this image — hide badge cleanly after a moment
       ov.badgeBar.style.display = 'none';
       return;
     }
@@ -620,10 +629,12 @@ export class OverlayManager {
       return;
     }
 
-    const rect = ov.target.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const relX = ((ev.clientX - rect.left) / rect.width) * 1000;
-    const relY = ((ev.clientY - rect.top) / rect.height) * 1000;
+    const box = computeRenderedMediaBox(ov.target, ov.sourceCanvas);
+    if (!box || box.drawW <= 0 || box.drawH <= 0) return;
+    const imgLeft = box.contentLeft + box.offsetX;
+    const imgTop = box.contentTop + box.offsetY;
+    const relX = ((ev.clientX - imgLeft) / box.drawW) * 1000;
+    const relY = ((ev.clientY - imgTop) / box.drawH) * 1000;
 
     const hit = ov.result.regions.find((r) => {
       const [y1, x1, y2, x2] = r.box_2d;
@@ -635,10 +646,10 @@ export class OverlayManager {
       return;
     }
 
-    const pxRect = box2dToPixelRect(hit.box_2d, rect.width, rect.height);
+    const pxRect = box2dToPixelRect(hit.box_2d, box.drawW, box.drawH);
     ov.tooltip.innerHTML = `<div class="ml-tip-label">原文對照</div><div>${escapeHtml(hit.originalText)}</div>`;
-    ov.tooltip.style.left = `${Math.max(6, Math.min(rect.width - 220, pxRect.x))}px`;
-    ov.tooltip.style.top = `${Math.max(6, pxRect.y - 46)}px`;
+    ov.tooltip.style.left = `${Math.max(6, Math.min(box.contentW - 220, box.offsetX + pxRect.x))}px`;
+    ov.tooltip.style.top = `${Math.max(6, box.offsetY + pxRect.y - 46)}px`;
     ov.tooltip.classList.add('visible');
   }
 
@@ -663,20 +674,164 @@ export class OverlayManager {
   }
 
   private syncOverlayGeometry(ov: ManagedOverlay): void {
-    const rect = ov.target.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
+    const box = computeRenderedMediaBox(ov.target, ov.sourceCanvas);
+    if (!box || box.contentW <= 0 || box.contentH <= 0) {
       ov.wrapper.style.display = 'none';
       return;
     }
 
     const cs = window.getComputedStyle(ov.target);
     ov.wrapper.style.display = 'block';
-    ov.wrapper.style.left = `${rect.left + window.scrollX}px`;
-    ov.wrapper.style.top = `${rect.top + window.scrollY}px`;
-    ov.wrapper.style.width = `${rect.width}px`;
-    ov.wrapper.style.height = `${rect.height}px`;
-    ov.canvas.style.borderRadius = cs.borderRadius;
+    ov.wrapper.style.left = `${box.contentLeft + window.scrollX}px`;
+    ov.wrapper.style.top = `${box.contentTop + window.scrollY}px`;
+    ov.wrapper.style.width = `${box.contentW}px`;
+    ov.wrapper.style.height = `${box.contentH}px`;
+    ov.wrapper.style.borderRadius = cs.borderRadius;
+
+    ov.canvas.style.left = `${box.offsetX}px`;
+    ov.canvas.style.top = `${box.offsetY}px`;
+    ov.canvas.style.width = `${box.drawW}px`;
+    ov.canvas.style.height = `${box.drawH}px`;
   }
+}
+
+export interface RenderedBoxMetrics {
+  contentLeft: number;
+  contentTop: number;
+  contentW: number;
+  contentH: number;
+  offsetX: number;
+  offsetY: number;
+  drawW: number;
+  drawH: number;
+}
+
+function parseObjectPositionRatio(token: string | undefined): number {
+  if (!token) return 0.5;
+  if (token === 'left' || token === 'top') return 0;
+  if (token === 'right' || token === 'bottom') return 1;
+  if (token === 'center') return 0.5;
+  if (token.endsWith('%')) {
+    const n = parseFloat(token);
+    if (Number.isFinite(n)) return n / 100;
+  }
+  return 0.5;
+}
+
+/**
+ * Pure geometric calculator for exact image placement inside an <img> or <canvas>
+ * accounting for border, padding, object-fit (contain/cover/scale-down/none/fill), and object-position.
+ */
+export function computeRenderedBoxFromMetrics(params: {
+  rectLeft: number;
+  rectTop: number;
+  rectWidth: number;
+  rectHeight: number;
+  borderLeft: number;
+  borderRight: number;
+  borderTop: number;
+  borderBottom: number;
+  paddingLeft: number;
+  paddingRight: number;
+  paddingTop: number;
+  paddingBottom: number;
+  naturalW: number;
+  naturalH: number;
+  objectFit: string;
+  objectPosition: string;
+}): RenderedBoxMetrics {
+  const contentLeft = params.rectLeft + params.borderLeft + params.paddingLeft;
+  const contentTop = params.rectTop + params.borderTop + params.paddingTop;
+  const contentW = Math.max(
+    0,
+    params.rectWidth - params.borderLeft - params.borderRight - params.paddingLeft - params.paddingRight
+  );
+  const contentH = Math.max(
+    0,
+    params.rectHeight - params.borderTop - params.borderBottom - params.paddingTop - params.paddingBottom
+  );
+
+  const natW = params.naturalW;
+  const natH = params.naturalH;
+  if (contentW <= 0 || contentH <= 0 || natW <= 0 || natH <= 0) {
+    return { contentLeft, contentTop, contentW, contentH, offsetX: 0, offsetY: 0, drawW: contentW, drawH: contentH };
+  }
+
+  const posParts = params.objectPosition.trim().split(/\s+/);
+  const posX = parseObjectPositionRatio(posParts[0]);
+  const posY = parseObjectPositionRatio(posParts[1] ?? posParts[0]);
+
+  let drawW = contentW;
+  let drawH = contentH;
+
+  switch (params.objectFit) {
+    case 'contain': {
+      const scale = Math.min(contentW / natW, contentH / natH);
+      drawW = natW * scale;
+      drawH = natH * scale;
+      break;
+    }
+    case 'cover': {
+      const scale = Math.max(contentW / natW, contentH / natH);
+      drawW = natW * scale;
+      drawH = natH * scale;
+      break;
+    }
+    case 'none': {
+      drawW = natW;
+      drawH = natH;
+      break;
+    }
+    case 'scale-down': {
+      const scale = Math.min(1, contentW / natW, contentH / natH);
+      drawW = natW * scale;
+      drawH = natH * scale;
+      break;
+    }
+    case 'fill':
+    default: {
+      drawW = contentW;
+      drawH = contentH;
+      break;
+    }
+  }
+
+  const offsetX = (contentW - drawW) * posX;
+  const offsetY = (contentH - drawH) * posY;
+  return { contentLeft, contentTop, contentW, contentH, offsetX, offsetY, drawW, drawH };
+}
+
+function computeRenderedMediaBox(
+  el: TranslatableMediaElement,
+  sourceCanvas: HTMLCanvasElement | null
+): RenderedBoxMetrics | null {
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+  const cs = window.getComputedStyle(el);
+
+  const naturalW =
+    sourceCanvas?.width || (el instanceof HTMLImageElement ? el.naturalWidth : el.width) || rect.width;
+  const naturalH =
+    sourceCanvas?.height || (el instanceof HTMLImageElement ? el.naturalHeight : el.height) || rect.height;
+
+  return computeRenderedBoxFromMetrics({
+    rectLeft: rect.left,
+    rectTop: rect.top,
+    rectWidth: rect.width,
+    rectHeight: rect.height,
+    borderLeft: parseFloat(cs.borderLeftWidth) || 0,
+    borderRight: parseFloat(cs.borderRightWidth) || 0,
+    borderTop: parseFloat(cs.borderTopWidth) || 0,
+    borderBottom: parseFloat(cs.borderBottomWidth) || 0,
+    paddingLeft: parseFloat(cs.paddingLeft) || 0,
+    paddingRight: parseFloat(cs.paddingRight) || 0,
+    paddingTop: parseFloat(cs.paddingTop) || 0,
+    paddingBottom: parseFloat(cs.paddingBottom) || 0,
+    naturalW,
+    naturalH,
+    objectFit: cs.objectFit || 'fill',
+    objectPosition: cs.objectPosition || '50% 50%',
+  });
 }
 
 function escapeHtml(text: string): string {

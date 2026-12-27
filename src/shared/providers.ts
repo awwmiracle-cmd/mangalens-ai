@@ -38,51 +38,29 @@ const VALID_FONT_STYLES = new Set<FontStyle>([
 const GEMINI_VISION_SCHEMA = {
   type: 'OBJECT',
   properties: {
-    detectedLanguage: { type: 'STRING' },
-    regions: {
+    r: {
       type: 'ARRAY',
       items: {
         type: 'OBJECT',
         properties: {
-          box_2d: {
+          b: {
             type: 'ARRAY',
             items: { type: 'INTEGER' },
           },
-          originalText: { type: 'STRING' },
-          translatedText: { type: 'STRING' },
-          orientation: {
-            type: 'STRING',
-            enum: ['vertical', 'horizontal'],
-          },
-          regionType: {
-            type: 'STRING',
-            enum: ['speech_bubble', 'narration_box', 'sfx', 'sign', 'caption', 'ui_text'],
-          },
-          fontStyle: {
-            type: 'STRING',
-            enum: ['manga_dialogue', 'bold_shout', 'handwritten', 'serif_narration', 'sans_clean'],
-          },
-          textColor: { type: 'STRING' },
-          bgColor: { type: 'STRING' },
-          outlineColor: { type: 'STRING', nullable: true },
-          angle: { type: 'NUMBER' },
-          alignment: { type: 'STRING', enum: ['center', 'start', 'end'] },
-          fontWeight: { type: 'STRING', enum: ['normal', 'bold', 'black'] },
+          t: { type: 'STRING' },
+          o: { type: 'STRING' },
+          d: { type: 'STRING', enum: ['v', 'h'] },
+          k: { type: 'STRING', enum: ['b', 'n', 's', 'g'] },
+          f: { type: 'STRING', enum: ['d', 'b', 'r', 'h'] },
+          c: { type: 'STRING' },
+          a: { type: 'NUMBER' },
         },
-        required: [
-          'box_2d',
-          'originalText',
-          'translatedText',
-          'orientation',
-          'regionType',
-          'fontStyle',
-          'textColor',
-          'bgColor',
-        ],
+        propertyOrdering: ['b', 't', 'o', 'd', 'k', 'f', 'c', 'a'],
+        required: ['b', 't', 'd', 'k'],
       },
     },
   },
-  required: ['regions'],
+  required: ['r'],
 };
 
 const GEMINI_DOM_SCHEMA = {
@@ -136,16 +114,14 @@ function safeJsonParse(raw: string): any {
   try {
     return JSON.parse(cleaned);
   } catch {
-    // Attempt gentle repair of trailing commas
     const noTrailingCommas = cleaned.replace(/,\s*([}\]])/g, '$1');
     try {
       return JSON.parse(noTrailingCommas);
     } catch {
-      // Attempt salvage of truncated regions array
-      const regionsIdx = noTrailingCommas.indexOf('"regions"');
-      if (regionsIdx !== -1) {
+      const arrIdx = Math.max(noTrailingCommas.indexOf('"regions"'), noTrailingCommas.indexOf('"r"'));
+      if (arrIdx !== -1) {
         const lastCompleteObj = noTrailingCommas.lastIndexOf('}');
-        if (lastCompleteObj > regionsIdx) {
+        if (lastCompleteObj > arrIdx) {
           const repaired = noTrailingCommas.slice(0, lastCompleteObj + 1) + ']}';
           try {
             return JSON.parse(repaired);
@@ -164,7 +140,6 @@ export function normalizeBox2d(rawBox: unknown): [number, number, number, number
   const nums = rawBox.map((v) => Number(v));
   if (nums.some((n) => !Number.isFinite(n))) return null;
 
-  // Support models that return 0..1 floats instead of 0..1000 integers
   const maxVal = Math.max(...nums);
   const scale = maxVal <= 1.05 ? 1000 : 1;
   let [ymin, xmin, ymax, xmax] = nums.map((n) => Math.round(clamp(n * scale, 0, 1000)));
@@ -172,7 +147,6 @@ export function normalizeBox2d(rawBox: unknown): [number, number, number, number
   if (ymin > ymax) [ymin, ymax] = [ymax, ymin];
   if (xmin > xmax) [xmin, xmax] = [xmax, xmin];
 
-  // Filter degenerate tiny boxes (< 0.8% width or height)
   if (ymax - ymin < 8 || xmax - xmin < 8) return null;
   return [ymin, xmin, ymax, xmax];
 }
@@ -194,52 +168,81 @@ export function computeBoxIoU(
   return inter / (areaA + areaB - inter);
 }
 
+const COMPACT_KIND_MAP: Record<string, RegionType> = {
+  b: 'speech_bubble',
+  n: 'narration_box',
+  s: 'sfx',
+  g: 'sign',
+};
+
+const COMPACT_FONT_MAP: Record<string, FontStyle> = {
+  d: 'manga_dialogue',
+  b: 'bold_shout',
+  r: 'serif_narration',
+  h: 'handwritten',
+};
+
 export function parseVisionResponse(rawText: string, translateSfx: boolean): {
   detectedLanguage?: string;
   regions: TextRegion[];
 } {
   const parsed = safeJsonParse(rawText);
-  const rawRegions = Array.isArray(parsed?.regions) ? parsed.regions : [];
+  const rawRegions = Array.isArray(parsed?.r)
+    ? parsed.r
+    : Array.isArray(parsed?.regions)
+      ? parsed.regions
+      : [];
   const normalized: TextRegion[] = [];
 
   for (const item of rawRegions) {
     if (!item || typeof item !== 'object') continue;
-    const box = normalizeBox2d(item.box_2d ?? item.bbox ?? item.box);
+    const box = normalizeBox2d(item.b ?? item.box_2d ?? item.bbox ?? item.box);
     if (!box) continue;
 
-    const translatedText = String(item.translatedText ?? item.translated_text ?? '').trim();
-    const originalText = String(item.originalText ?? item.original_text ?? '').trim();
+    const translatedText = String(item.t ?? item.translatedText ?? item.translated_text ?? '').trim();
+    const originalText = String(item.o ?? item.originalText ?? item.original_text ?? '').trim();
     if (!translatedText) continue;
 
-    const regionType: RegionType = VALID_REGION_TYPES.has(item.regionType)
-      ? item.regionType
-      : 'speech_bubble';
+    const rawKind = item.k ?? item.regionType;
+    const regionType: RegionType =
+      COMPACT_KIND_MAP[rawKind] ??
+      (VALID_REGION_TYPES.has(rawKind) ? rawKind : 'speech_bubble');
     if (!translateSfx && regionType === 'sfx') continue;
 
-    const fontStyle: FontStyle = VALID_FONT_STYLES.has(item.fontStyle)
-      ? item.fontStyle
-      : regionType === 'narration_box'
-        ? 'serif_narration'
-        : regionType === 'sfx'
-          ? 'bold_shout'
-          : 'manga_dialogue';
+    const rawFont = item.f ?? item.fontStyle;
+    const fontStyle: FontStyle =
+      COMPACT_FONT_MAP[rawFont] ??
+      (VALID_FONT_STYLES.has(rawFont)
+        ? rawFont
+        : regionType === 'narration_box'
+          ? 'serif_narration'
+          : regionType === 'sfx'
+            ? 'bold_shout'
+            : 'manga_dialogue');
 
+    const rawDir = item.d ?? item.orientation;
     const orientation: TextOrientation =
-      item.orientation === 'vertical' || item.orientation === 'horizontal'
-        ? item.orientation
-        : box[2] - box[0] > (box[3] - box[1]) * 1.35
-          ? 'vertical'
-          : 'horizontal';
+      rawDir === 'v' || rawDir === 'vertical'
+        ? 'vertical'
+        : rawDir === 'h' || rawDir === 'horizontal'
+          ? 'horizontal'
+          : box[2] - box[0] > (box[3] - box[1]) * 1.35
+            ? 'vertical'
+            : 'horizontal';
 
-    const textColor = sanitizeHexColor(item.textColor, '#111111');
-    const bgColor = sanitizeHexColor(item.bgColor, regionType === 'sfx' ? 'complex' : '#ffffff');
+    const textColor = sanitizeHexColor(item.c ?? item.textColor, '#111111');
+    const bgColor = sanitizeHexColor(
+      item.bgColor,
+      regionType === 'sfx' || regionType === 'sign' ? 'complex' : '#ffffff'
+    );
     const outlineColor =
       item.outlineColor && typeof item.outlineColor === 'string'
         ? sanitizeHexColor(item.outlineColor, '#ffffff')
         : null;
 
-    const angle = Number.isFinite(Number(item.angle))
-      ? clamp(Number(item.angle), -45, 45)
+    const rawAngle = item.a ?? item.angle;
+    const angle = Number.isFinite(Number(rawAngle))
+      ? clamp(Number(rawAngle), -45, 45)
       : 0;
 
     const alignment =
@@ -254,7 +257,6 @@ export function parseVisionResponse(rawText: string, translateSfx: boolean): {
           ? 'black'
           : 'normal';
 
-    // Deduplicate near-identical overlapping boxes
     const duplicate = normalized.some(
       (existing) =>
         computeBoxIoU(existing.box_2d, box) > 0.65 &&
@@ -916,6 +918,18 @@ async function runDemoDom(
 // Live Cloud Multimodal Vision + DOM Translators
 // ============================================================================
 
+function getGeminiThinkingConfig(model: string): Record<string, unknown> | undefined {
+  const m = model.toLowerCase();
+  if (m.includes('flash-lite') || m.includes('helium')) {
+    return { thinkingLevel: 'MINIMAL' };
+  }
+  if (m.includes('gemini-3') || m.includes('gemini-4')) {
+    // 3.6/3.8 Flash reject MINIMAL and default to slow MEDIUM; LOW cuts latency ~2.5x while keeping crisp box_2d
+    return { thinkingLevel: 'LOW' };
+  }
+  return undefined;
+}
+
 async function postWithIncognitoFallback(
   transport: PlatformTransport,
   url: string,
@@ -924,8 +938,8 @@ async function postWithIncognitoFallback(
   incognitoMode: boolean,
   timeoutMs: number
 ) {
-  const payload = incognitoMode ? { ...body, store: false } : body;
-  const resp = await transport.httpRequest({
+  let payload: Record<string, unknown> = incognitoMode ? { ...body, store: false } : { ...body };
+  let resp = await transport.httpRequest({
     url,
     method: 'POST',
     headers,
@@ -933,20 +947,46 @@ async function postWithIncognitoFallback(
     timeoutMs,
   });
 
-  // If a legacy/custom endpoint rejects the optional `store` field with 400, seamlessly retry without it
-  if (
-    !resp.ok &&
-    resp.status === 400 &&
-    incognitoMode &&
-    /\bstore\b/i.test(resp.text || resp.error || '')
-  ) {
-    return transport.httpRequest({
-      url,
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      timeoutMs,
-    });
+  // Gracefully retry if an older/custom endpoint rejects optional `store`, `thinkingConfig`, or `propertyOrdering`
+  if (!resp.ok && resp.status === 400) {
+    const errText = resp.text || resp.error || '';
+    let changed = false;
+    const nextPayload: Record<string, unknown> = { ...payload };
+
+    if ('store' in nextPayload && /\bstore\b/i.test(errText)) {
+      delete nextPayload.store;
+      changed = true;
+    }
+    if (
+      nextPayload.generationConfig &&
+      typeof nextPayload.generationConfig === 'object' &&
+      /thinking|propertyOrdering/i.test(errText)
+    ) {
+      const gc = { ...(nextPayload.generationConfig as Record<string, unknown>) };
+      if ('thinkingConfig' in gc) {
+        delete gc.thinkingConfig;
+        changed = true;
+      }
+      if ('responseSchema' in gc && /propertyOrdering/i.test(errText)) {
+        const clone = JSON.parse(JSON.stringify(gc.responseSchema));
+        if (clone?.properties?.r?.items?.propertyOrdering) {
+          delete clone.properties.r.items.propertyOrdering;
+          gc.responseSchema = clone;
+          changed = true;
+        }
+      }
+      nextPayload.generationConfig = gc;
+    }
+
+    if (changed) {
+      resp = await transport.httpRequest({
+        url,
+        method: 'POST',
+        headers,
+        body: JSON.stringify(nextPayload),
+        timeoutMs,
+      });
+    }
   }
   return resp;
 }
@@ -964,6 +1004,15 @@ async function callGeminiVision(
   }
 
   const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+  const thinkingConfig = getGeminiThinkingConfig(model);
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: 'application/json',
+    responseSchema: GEMINI_VISION_SCHEMA,
+  };
+  if (thinkingConfig) {
+    generationConfig.thinkingConfig = thinkingConfig;
+  }
+
   const body = {
     systemInstruction: {
       parts: [{ text: buildVisionSystemPrompt(settings.style, settings.translateSfx) }],
@@ -982,10 +1031,7 @@ async function callGeminiVision(
         ],
       },
     ],
-    generationConfig: {
-      responseMimeType: 'application/json',
-      responseSchema: GEMINI_VISION_SCHEMA,
-    },
+    generationConfig,
   };
 
   const resp = await postWithIncognitoFallback(

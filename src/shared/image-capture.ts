@@ -194,7 +194,7 @@ export function encodeTilePayload(
   sourceCanvas: HTMLCanvasElement,
   tile: VerticalTileSpec,
   demoId?: string,
-  maxLongestEdge = 1560
+  maxLongestEdge = 1120
 ): ImageTranslationPayload {
   const longest = Math.max(tile.width, tile.height);
   const scale = longest > maxLongestEdge ? maxLongestEdge / longest : 1;
@@ -221,7 +221,7 @@ export function encodeTilePayload(
     targetH
   );
 
-  const dataUrl = out.toDataURL('image/jpeg', 0.88);
+  const dataUrl = out.toDataURL('image/jpeg', 0.8);
   const base64Data = dataUrl.split(',')[1] ?? '';
 
   return {

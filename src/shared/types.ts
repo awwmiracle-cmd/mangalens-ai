@@ -131,7 +131,7 @@ export const DEFAULT_SETTINGS: MangaLensSettings = {
   autoScanScroll: true,
   showFloatingPill: true,
   minImageSize: 150,
-  maxConcurrency: 2,
+  maxConcurrency: 3,
   showOriginalOnHover: true,
   fontScale: 1.0,
   incognitoMode: true,

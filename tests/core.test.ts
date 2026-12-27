@@ -13,6 +13,8 @@ import {
   translateImageWithProvider,
 } from '../src/shared/providers';
 import { TranslationCache } from '../src/shared/cache';
+import { trySnapAndEraseClosedBubble } from '../src/shared/inpainting';
+import { computeRenderedBoxFromMetrics } from '../src/shared/overlay-manager';
 import { layoutVerticalColumns, tokenizeVerticalText } from '../src/shared/typesetter';
 import { mergeSettings } from '../src/shared/transport';
 import type { HttpProxyRequest, PlatformTransport, TextRegion } from '../src/shared/types';
@@ -247,5 +249,111 @@ describe('Incognito Mode privacy guarantees', () => {
     assert.ok(hit?.fromCache);
     await cache.clear();
     assert.equal(await cache.get('k1'), null);
+  });
+});
+
+describe('v1.1.0 Speed & Pixel-Locked Alignment', () => {
+  it('parses ultra-compact Vision JSON schema (r/b/t/o/d/k/f/c/a) accurately', () => {
+    const compact = JSON.stringify({
+      r: [
+        { b: [100, 200, 420, 520], t: '別開門！', o: '開けるな！', d: 'v', k: 'b', f: 'b', c: '#111111', a: 0 },
+        { b: [500, 600, 620, 900], t: '轟隆！', o: 'ゴゴゴ', d: 'h', k: 's', f: 'b', c: '#dc2626', a: -10 },
+      ],
+    });
+    const res = parseVisionResponse(compact, true);
+    assert.equal(res.regions.length, 2);
+    assert.equal(res.regions[0].regionType, 'speech_bubble');
+    assert.equal(res.regions[0].orientation, 'vertical');
+    assert.equal(res.regions[0].fontStyle, 'bold_shout');
+    assert.equal(res.regions[0].translatedText, '別開門！');
+    assert.equal(res.regions[1].regionType, 'sfx');
+    assert.equal(res.regions[1].angle, -10);
+  });
+
+  it('snaps a shifted/undersized AI box onto the exact drawn speech bubble interior while preserving black border', () => {
+    const W = 200;
+    const H = 200;
+    const data = new Uint8ClampedArray(W * H * 4);
+    // Fill outer background with mid-gray screentone (160)
+    for (let i = 0; i < W * H; i++) {
+      data[i * 4] = 160;
+      data[i * 4 + 1] = 160;
+      data[i * 4 + 2] = 160;
+      data[i * 4 + 3] = 255;
+    }
+
+    // Draw a crisp closed oval speech bubble centered at (100, 100), rx=60, ry=70 with 4px black border
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const d = Math.hypot((x - 100) / 60, (y - 100) / 70);
+        const o = (y * W + x) * 4;
+        if (d <= 0.93) {
+          data[o] = 255; data[o + 1] = 255; data[o + 2] = 255;
+        } else if (d <= 1.03) {
+          data[o] = 15; data[o + 1] = 15; data[o + 2] = 15;
+        }
+      }
+    }
+    // Draw dark Japanese text glyph pixels inside the bubble (including near right edge!)
+    for (let y = 75; y < 125; y++) {
+      for (let x = 115; x < 135; x++) {
+        const o = (y * W + x) * 4;
+        data[o] = 20; data[o + 1] = 20; data[o + 2] = 20;
+      }
+    }
+
+    const fakeImageData = { width: W, height: H, data } as unknown as ImageData;
+    // Intentionally shifted left & undersized AI box (x: 52..118, y: 55..135) — misses right glyph & off-center!
+    const snapped = trySnapAndEraseClosedBubble(
+      fakeImageData,
+      { x: 52, y: 55, w: 66, h: 80 },
+      [255, 255, 255],
+      0,
+      0
+    );
+
+    assert.ok(snapped, 'Expected closed oval bubble to snap cleanly');
+    const centerX = snapped!.x + snapped!.w / 2;
+    const centerY = snapped!.y + snapped!.h / 2;
+    // Center should snap right back onto (100, 100) within 3px!
+    assert.ok(Math.abs(centerX - 100) <= 3, `Expected centerX ~100, got ${centerX}`);
+    assert.ok(Math.abs(centerY - 100) <= 3, `Expected centerY ~100, got ${centerY}`);
+
+    // Verify off-box interior ink at (125, 100) was completely erased to white
+    const erasedIdx = (100 * W + 125) * 4;
+    assert.equal(data[erasedIdx], 255);
+    // Verify black bubble outline at (159, 100) stayed untouched dark!
+    const borderIdx = (100 * W + 159) * 4;
+    assert.equal(data[borderIdx], 15);
+  });
+
+  it('computes exact rendered box for object-fit: contain and cover with padding/border', () => {
+    // Portrait 800x1200 manga inside a 1000x600 mobile landscape box with object-fit: contain
+    const contain = computeRenderedBoxFromMetrics({
+      rectLeft: 0, rectTop: 0, rectWidth: 1000, rectHeight: 600,
+      borderLeft: 0, borderRight: 0, borderTop: 0, borderBottom: 0,
+      paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0,
+      naturalW: 800, naturalH: 1200,
+      objectFit: 'contain', objectPosition: '50% 50%',
+    });
+    assert.equal(contain.drawH, 600);
+    assert.equal(contain.drawW, 400);
+    assert.equal(contain.offsetX, 300);
+    assert.equal(contain.offsetY, 0);
+
+    // Cover mode crops height symmetrically
+    const cover = computeRenderedBoxFromMetrics({
+      rectLeft: 10, rectTop: 20, rectWidth: 420, rectHeight: 420,
+      borderLeft: 10, borderRight: 10, borderTop: 10, borderBottom: 10,
+      paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0,
+      naturalW: 800, naturalH: 1600,
+      objectFit: 'cover', objectPosition: '50% 50%',
+    });
+    assert.equal(cover.contentLeft, 20);
+    assert.equal(cover.contentTop, 30);
+    assert.equal(cover.contentW, 400);
+    assert.equal(cover.drawW, 400);
+    assert.equal(cover.drawH, 800);
+    assert.equal(cover.offsetY, -200);
   });
 });

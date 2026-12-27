@@ -145,62 +145,27 @@
     }
   }
   function buildVisionSystemPrompt(style, translateSfx) {
-    return `\u4F60\u662F\u5C08\u696D\u7684\u300C\u6F2B\u756B\u5D4C\u5B57\u8207\u591A\u8A9E\u8996\u89BA\u7FFB\u8B6F\u5F15\u64CE\u300D\uFF08MangaLens AI\uFF09\u3002
-\u4F60\u7684\u4EFB\u52D9\u662F\u7CBE\u6E96\u5075\u6E2C\u5716\u7247\u4E2D\u6240\u6709\u300C\u975E\u7E41\u9AD4\u4E2D\u6587\u300D\u7684\u5916\u8A9E\u6587\u5B57\u5340\u57DF\uFF08\u65E5\u6587\u3001\u97D3\u6587\u3001\u82F1\u6587\u3001\u6B50\u7F8E\u8A9E\u7B49\uFF09\uFF0C\u56DE\u50B3\u56B4\u683C\u7684 JSON \u683C\u5F0F\u4F9B\u7A0B\u5F0F\u81EA\u52D5\u62B9\u9664\u539F\u5B57\u4E26\u4F9D\u539F\u98A8\u683C\u91CD\u6392\u7E41\u9AD4\u4E2D\u6587\u3002
+    return `\u4F60\u662F\u9AD8\u901F\u7CBE\u6E96\u7684\u300C\u6F2B\u756B\u5D4C\u5B57\u8207\u8996\u89BA\u7FFB\u8B6F\u5F15\u64CE\u300D\u3002\u5075\u6E2C\u5716\u4E2D\u6240\u6709\u975E\u7E41\u9AD4\u4E2D\u6587\u7684\u5916\u8A9E\u6587\u5B57\u5340\u57DF\uFF0C\u8F38\u51FA\u7CBE\u7C21 JSON \u4F9B\u7A0B\u5F0F\u539F\u4F4D\u62B9\u5B57\u8207\u6392\u7248\u3002
 
 ${getStyleDirective(style)}
 
-\u95DC\u9375\u5075\u6E2C\u8207\u6392\u7248\u898F\u7BC4\uFF1A
-1. **\u5408\u4F75\u540C\u4E00\u5C0D\u767D\u6846**\uFF1A\u540C\u4E00\u500B\u6F2B\u756B\u5C0D\u8A71\u6C23\u6CE1\uFF08speech bubble\uFF09\u6216\u540C\u4E00\u500B\u65C1\u767D\u6846\u5167\u7684\u591A\u884C\u6587\u5B57\uFF0C\u5FC5\u9808\u5408\u4F75\u70BA **\u55AE\u4E00 region**\uFF0Cbox_2d \u5305\u8986\u8A72\u5C0D\u767D\u6846\u5167\u6240\u6709\u539F\u6587\uFF08\u5305\u542B\u65E5\u6587\u6F22\u5B57\u65C1\u7684\u632F\u5047\u540D/\u3075\u308A\u304C\u306A\uFF09\uFF0C\u8B93\u7A0B\u5F0F\u53EF\u4EE5\u4E00\u6B21\u62B9\u4E7E\u6DE8\u4E26\u81EA\u7136\u63DB\u884C\u91CD\u6392\u3002
-2. **\u7CBE\u6E96\u5EA7\u6A19 box_2d**\uFF1A\u683C\u5F0F\u70BA \`[ymin, xmin, ymax, xmax]\`\uFF0C\u7BC4\u570D\u70BA 0 \u5230 1000 \u7684\u6574\u6578\uFF080 \u70BA\u6700\u4E0A/\u6700\u5DE6\uFF0C1000 \u70BA\u6700\u4E0B/\u6700\u53F3\uFF09\u3002\u6846\u9078\u7BC4\u570D\u61C9\u7DCA\u8CBC\u6587\u5B57\u5340\u584A\u5916\u7DE3\uFF08\u542B\u632F\u5047\u540D\uFF09\uFF0C\u4F46\u76E1\u91CF\u4E0D\u8981\u5207\u5230\u5C0D\u767D\u6C23\u6CE1\u7684\u9ED1\u8272\u5916\u6846\u7DDA\u3002
-3. **\u6587\u5B57\u65B9\u5411 orientation**\uFF1A
-   - \u65E5\u5F0F\u76F4\u6392\u6F2B\u756B\u5C0D\u767D\uFF08\u6587\u5B57\u7531\u4E0A\u5F80\u4E0B\u3001\u7531\u53F3\u5F80\u5DE6\u6392\u5217\uFF09\u5FC5\u9808\u6A19\u8A18\u70BA \`"vertical"\`\u3002
-   - \u82F1\u6587\u6F2B\u756B\u3001\u97D3\u6F2B\u689D\u6F2B\u3001\u6A6B\u5411\u62DB\u724C\u3001\u6A6B\u6392\u65C1\u767D\u8207 UI \u6587\u5B57\u6A19\u8A18\u70BA \`"horizontal"\`\u3002
-4. **\u5340\u57DF\u985E\u578B regionType**\uFF1A
-   - \`"speech_bubble"\`\uFF1A\u5713\u5F62/\u6A62\u5713/\u5C16\u523A/\u96F2\u6735\u7B49\u5C0D\u8A71\u6C23\u6CE1
-   - \`"narration_box"\`\uFF1A\u65B9\u5F62\u65C1\u767D\u6846\u3001\u6642\u9593\u5730\u9EDE\u8AAA\u660E\u6846
-   - \`"sfx"\`\uFF1A\u6F2B\u756B\u64EC\u8072\u8A5E\u3001\u72C0\u8072\u5B57\u3001\u624B\u7E6A\u6548\u679C\u97F3${translateSfx ? "\uFF08\u8ACB\u7FFB\u8B6F\u6210\u7C21\u77ED\u6709\u529B\u7684\u7E41\u9AD4\u4E2D\u6587\u64EC\u8072\u8A5E\uFF0C\u5982\u300C\u8F5F\u9686\uFF01\u300D\u300C\u5530\uFF01\u300D\u300C\u5580\u64E6\uFF01\u300D\uFF09" : "\uFF08\u4F7F\u7528\u8005\u5DF2\u95DC\u9589\u64EC\u8072\u8A5E\u7FFB\u8B6F\uFF0C\u8ACB\u5FFD\u7565\u7D14\u64EC\u8072\u8A5E\u4E0D\u8981\u8F38\u51FA\uFF09"}
-   - \`"sign"\`\uFF1A\u80CC\u666F\u62DB\u724C\u3001\u6D77\u5831\u3001\u66F8\u672C\u5C01\u9762\u3001\u87A2\u5E55\u4E0A\u7684\u6587\u5B57
-   - \`"caption"\`\uFF1A\u5716\u7247\u8AAA\u660E\u3001\u6A19\u984C\u3001\u6D6E\u6C34\u5370\u6A19\u984C
-   - \`"ui_text"\`\uFF1A\u7DB2\u9801\u6A6B\u5E45\u3001\u6309\u9215\u3001\u8CC7\u8A0A\u5716\u8868\u4E0A\u7684\u6587\u5B57
-5. **\u5B57\u9AD4\u98A8\u683C fontStyle**\uFF1A
-   - \`"manga_dialogue"\`\uFF1A\u4E00\u822C\u5C0D\u8A71
-   - \`"bold_shout"\`\uFF1A\u5927\u558A\u3001\u9A5A\u547C\u3001\u6012\u543C\u3001\u885D\u64CA\u611F\u5F37\u7684\u7C97\u9ED1\u5B57\u6216\u64EC\u8072\u8A5E
-   - \`"serif_narration"\`\uFF1A\u65C1\u767D\u3001\u5167\u5FC3\u7368\u767D\u3001\u6C89\u7A69\u6558\u4E8B\uFF08\u660E\u9AD4\u98A8\u683C\uFF09
-   - \`"handwritten"\`\uFF1A\u624B\u5BEB\u5410\u69FD\u3001\u5C0F\u8072\u5600\u5495\u3001\u641E\u7B11\u65C1\u8A3B
-   - \`"sans_clean"\`\uFF1A\u62DB\u724C\u3001\u73FE\u4EE3\u6D77\u5831\u3001UI \u6587\u5B57
-6. **\u8272\u5F69\u8207\u63CF\u908A**\uFF1A
-   - \`textColor\`\uFF1A\u5075\u6E2C\u539F\u6587\u4E3B\u8981\u5B57\u8272\uFF08Hex\uFF0C\u5982 \`"#111111"\`\u3001\`"#ffffff"\`\u3001\`"#d92626"\`\uFF09\u3002
-   - \`bgColor\`\uFF1A\u5075\u6E2C\u6587\u5B57\u6B63\u5F8C\u65B9\u80CC\u666F\u8272\uFF08\u7D14\u8272\u586B Hex \u5982 \`"#ffffff"\`\u3001\`"#1a1a1a"\`\uFF1B\u82E5\u80CC\u666F\u70BA\u8907\u96DC\u6F2B\u756B\u7DDA\u689D\u3001\u6F38\u5C64\u6216\u7167\u7247\u586B \`"complex"\`\uFF09\u3002
-   - \`outlineColor\`\uFF1A\u82E5\u539F\u6587\u6709\u5916\u63CF\u908A\u6216\u4F4D\u5728\u8907\u96DC\u80CC\u666F\u4E0A\uFF0C\u586B\u5C0D\u6BD4\u63CF\u908A\u8272\uFF08\u5982 \`"#ffffff"\` \u6216 \`"#000000"\`\uFF09\uFF0C\u5426\u5247\u586B \`null\`\u3002
-   - \`angle\`\uFF1A\u82E5\u6587\u5B57\u50BE\u659C\uFF08\u5E38\u898B\u65BC\u62DB\u724C\u6216\u64EC\u8072\u8A5E\uFF09\uFF0C\u4F30\u8A08\u9806\u6642\u91DD\u65CB\u8F49\u89D2\u5EA6\uFF08-45 \u5230 45\uFF09\uFF1B\u5426\u5247\u70BA 0\u3002
-7. **\u56B4\u683C\u904E\u6FFE**\uFF1A
-   - \u5DF2\u7D93\u662F\u7E41\u9AD4\u4E2D\u6587\u7684\u6587\u5B57\u8ACB\u5FFD\u7565\u4E0D\u8981\u8F38\u51FA\u3002
-   - \u8B6F\u6587\u8ACB\u529B\u6C42\u7CBE\u7DF4\u3001\u5B57\u6578\u8207\u539F\u6587\u8996\u89BA\u5BC6\u5EA6\u76F8\u7576\uFF0C\u907F\u514D\u904E\u9577\u6490\u7206\u5C0D\u767D\u6846\u3002
-   - \u50C5\u8F38\u51FA\u5408\u6CD5 JSON \u7269\u4EF6\uFF0C\u4E0D\u8981\u52A0\u4EFB\u4F55\u89E3\u91CB\u6216 Markdown \u4EE5\u5916\u7684\u591A\u9918\u6558\u8FF0\u3002`;
+\u6838\u5FC3\u898F\u5247\uFF1A
+1. **\u5408\u4F75\u540C\u4E00\u5C0D\u767D\u6846**\uFF1A\u540C\u4E00\u6C23\u6CE1\u6216\u65C1\u767D\u6846\u5167\u6240\u6709\u6587\u5B57\u5408\u4F75\u6210 1 \u7B46\u3002
+2. **\u7CBE\u6E96\u5EA7\u6A19 b\uFF08box_2d\uFF09**\uFF1A\`[ymin, xmin, ymax, xmax]\`\uFF080\uFF5E1000 \u6574\u6578\uFF09\uFF0C\u5FC5\u9808\u5B8C\u6574\u5305\u8986\u8A72\u5C0D\u767D\u6846\u5167\u6240\u6709\u539F\u6587\uFF08\u542B\u65E5\u6587\u632F\u5047\u540D/\u3075\u308A\u304C\u306A\uFF09\uFF0C\u8CBC\u8FD1\u6587\u5B57\u5916\u7DE3\u4F46\u76E1\u91CF\u4E0D\u58D3\u5230\u6C23\u6CE1\u9ED1\u8272\u5916\u6846\u3002
+3. **\u7CBE\u7C21\u6B04\u4F4D**\uFF1A
+   - \`b\`: \`[ymin, xmin, ymax, xmax]\`
+   - \`t\`: \u7E41\u9AD4\u4E2D\u6587\u8B6F\u6587\uFF08\u7CBE\u7149\u8CBC\u5408\u539F\u5B57\u5BC6\u5EA6\uFF0C\u907F\u514D\u6490\u7206\u6C23\u6CE1\uFF09
+   - \`o\`: \u539F\u6587\uFF08\u7C21\u77ED\u4FDD\u7559\uFF09
+   - \`d\`: \u65B9\u5411 \`"v"\`\uFF08\u65E5\u5F0F\u76F4\u6392\uFF09\u6216 \`"h"\`\uFF08\u6A6B\u6392\uFF09
+   - \`k\`: \u985E\u578B \`"b"\`\uFF08\u5C0D\u767D\u6C23\u6CE1\uFF09\u3001\`"n"\`\uFF08\u65B9\u5F62\u65C1\u767D\u6846\uFF09\u3001\`"s"\`\uFF08\u64EC\u8072\u8A5E SFX${translateSfx ? "\uFF0C\u8B6F\u70BA\u7C21\u77ED\u4E2D\u6587\u64EC\u8072\u8A5E" : "\uFF0C\u4F7F\u7528\u8005\u5DF2\u95DC\u9589\u8ACB\u7565\u904E\u4E0D\u8F38\u51FA"}\uFF09\u3001\`"g"\`\uFF08\u62DB\u724C/UI/\u5176\u4ED6\uFF09
+   - \`f\`: \u98A8\u683C \`"d"\`\uFF08\u4E00\u822C\u5C0D\u767D\uFF09\u3001\`"b"\`\uFF08\u5927\u558A\u7C97\u9AD4/\u64EC\u8072\uFF09\u3001\`"r"\`\uFF08\u65C1\u767D\u660E\u9AD4\uFF09\u3001\`"h"\`\uFF08\u624B\u5BEB/\u5C0F\u5B57\uFF09
+   - \`c\`: \u5B57\u8272 Hex\uFF08\u5982 \`"#111111"\` \u6216 \`"#ffffff"\`\uFF09
+   - \`a\`: \u65CB\u8F49\u89D2\u5EA6\uFF08-45\uFF5E45\uFF0C\u7121\u50BE\u659C\u586B 0\uFF09
+4. \u5DF2\u662F\u7E41\u9AD4\u4E2D\u6587\u8005\u7565\u904E\uFF1B\u82E5\u7121\u5916\u8A9E\u56DE\u50B3 \`{"r":[]}\`\u3002\u50C5\u8F38\u51FA\u5408\u6CD5 JSON\u3002`;
   }
   function buildVisionUserPrompt(translateSfx) {
-    return `\u8ACB\u5206\u6790\u9019\u5F35\u5716\u7247\u4E2D\u7684\u6240\u6709\u5916\u8A9E\u6587\u5B57\u5340\u57DF\uFF08${translateSfx ? "\u5305\u542B\u6F2B\u756B\u64EC\u8072\u8A5E SFX" : "\u7565\u904E\u64EC\u8072\u8A5E SFX"}\uFF09\uFF0C\u4E26\u56DE\u50B3\u7B26\u5408\u4EE5\u4E0B\u7D50\u69CB\u7684\u7D14 JSON\uFF1A
-{
-  "detectedLanguage": "ja | en | ko | mixed | none",
-  "regions": [
-    {
-      "box_2d": [ymin, xmin, ymax, xmax],
-      "originalText": "\u539F\u6587",
-      "translatedText": "\u7E41\u9AD4\u4E2D\u6587\u8B6F\u6587",
-      "orientation": "vertical | horizontal",
-      "regionType": "speech_bubble | narration_box | sfx | sign | caption | ui_text",
-      "fontStyle": "manga_dialogue | bold_shout | handwritten | serif_narration | sans_clean",
-      "textColor": "#111111",
-      "bgColor": "#ffffff",
-      "outlineColor": null,
-      "angle": 0,
-      "alignment": "center",
-      "fontWeight": "normal"
-    }
-  ]
-}
-\u82E5\u5716\u7247\u4E2D\u5B8C\u5168\u6C92\u6709\u9700\u8981\u7FFB\u8B6F\u7684\u5916\u8A9E\u6587\u5B57\uFF0C\u56DE\u50B3 {"detectedLanguage": "none", "regions": []}\u3002`;
+    return `\u5075\u6E2C\u5716\u4E2D\u6240\u6709\u5916\u8A9E\u6587\u5B57\u5340\u57DF\uFF08${translateSfx ? "\u542B SFX" : "\u7565\u904E SFX"}\uFF09\uFF0C\u512A\u5148\u7CBE\u6E96\u5B9A\u4F4D\u6BCF\u500B\u5C0D\u767D\u6846\u7684 b=[ymin,xmin,ymax,xmax]\uFF080~1000\uFF09\uFF0C\u56DE\u50B3 JSON\uFF1A
+{"r":[{"b":[ymin,xmin,ymax,xmax],"t":"\u8B6F\u6587","o":"\u539F\u6587","d":"v|h","k":"b|n|s|g","f":"d|b|r|h","c":"#111111","a":0}]}`;
   }
   function buildDomTranslationSystemPrompt(style) {
     return `\u4F60\u662F\u5C08\u696D\u7DB2\u9801\u5373\u6642\u7FFB\u8B6F\u5F15\u64CE\uFF08MangaLens AI\uFF09\u3002
@@ -259,7 +224,7 @@ ${getStyleDirective(style)}
     autoScanScroll: true,
     showFloatingPill: true,
     minImageSize: 150,
-    maxConcurrency: 2,
+    maxConcurrency: 3,
     showOriginalOnHover: true,
     fontScale: 1,
     incognitoMode: true
@@ -284,51 +249,29 @@ ${getStyleDirective(style)}
   var GEMINI_VISION_SCHEMA = {
     type: "OBJECT",
     properties: {
-      detectedLanguage: { type: "STRING" },
-      regions: {
+      r: {
         type: "ARRAY",
         items: {
           type: "OBJECT",
           properties: {
-            box_2d: {
+            b: {
               type: "ARRAY",
               items: { type: "INTEGER" }
             },
-            originalText: { type: "STRING" },
-            translatedText: { type: "STRING" },
-            orientation: {
-              type: "STRING",
-              enum: ["vertical", "horizontal"]
-            },
-            regionType: {
-              type: "STRING",
-              enum: ["speech_bubble", "narration_box", "sfx", "sign", "caption", "ui_text"]
-            },
-            fontStyle: {
-              type: "STRING",
-              enum: ["manga_dialogue", "bold_shout", "handwritten", "serif_narration", "sans_clean"]
-            },
-            textColor: { type: "STRING" },
-            bgColor: { type: "STRING" },
-            outlineColor: { type: "STRING", nullable: true },
-            angle: { type: "NUMBER" },
-            alignment: { type: "STRING", enum: ["center", "start", "end"] },
-            fontWeight: { type: "STRING", enum: ["normal", "bold", "black"] }
+            t: { type: "STRING" },
+            o: { type: "STRING" },
+            d: { type: "STRING", enum: ["v", "h"] },
+            k: { type: "STRING", enum: ["b", "n", "s", "g"] },
+            f: { type: "STRING", enum: ["d", "b", "r", "h"] },
+            c: { type: "STRING" },
+            a: { type: "NUMBER" }
           },
-          required: [
-            "box_2d",
-            "originalText",
-            "translatedText",
-            "orientation",
-            "regionType",
-            "fontStyle",
-            "textColor",
-            "bgColor"
-          ]
+          propertyOrdering: ["b", "t", "o", "d", "k", "f", "c", "a"],
+          required: ["b", "t", "d", "k"]
         }
       }
     },
-    required: ["regions"]
+    required: ["r"]
   };
   var GEMINI_DOM_SCHEMA = {
     type: "OBJECT",
@@ -381,10 +324,10 @@ ${getStyleDirective(style)}
       try {
         return JSON.parse(noTrailingCommas);
       } catch {
-        const regionsIdx = noTrailingCommas.indexOf('"regions"');
-        if (regionsIdx !== -1) {
+        const arrIdx = Math.max(noTrailingCommas.indexOf('"regions"'), noTrailingCommas.indexOf('"r"'));
+        if (arrIdx !== -1) {
           const lastCompleteObj = noTrailingCommas.lastIndexOf("}");
-          if (lastCompleteObj > regionsIdx) {
+          if (lastCompleteObj > arrIdx) {
             const repaired = noTrailingCommas.slice(0, lastCompleteObj + 1) + "]}";
             try {
               return JSON.parse(repaired);
@@ -421,25 +364,44 @@ ${getStyleDirective(style)}
     const areaB = (b[2] - b[0]) * (b[3] - b[1]);
     return inter / (areaA + areaB - inter);
   }
+  var COMPACT_KIND_MAP = {
+    b: "speech_bubble",
+    n: "narration_box",
+    s: "sfx",
+    g: "sign"
+  };
+  var COMPACT_FONT_MAP = {
+    d: "manga_dialogue",
+    b: "bold_shout",
+    r: "serif_narration",
+    h: "handwritten"
+  };
   function parseVisionResponse(rawText, translateSfx) {
     const parsed = safeJsonParse(rawText);
-    const rawRegions = Array.isArray(parsed?.regions) ? parsed.regions : [];
+    const rawRegions = Array.isArray(parsed?.r) ? parsed.r : Array.isArray(parsed?.regions) ? parsed.regions : [];
     const normalized = [];
     for (const item of rawRegions) {
       if (!item || typeof item !== "object") continue;
-      const box = normalizeBox2d(item.box_2d ?? item.bbox ?? item.box);
+      const box = normalizeBox2d(item.b ?? item.box_2d ?? item.bbox ?? item.box);
       if (!box) continue;
-      const translatedText = String(item.translatedText ?? item.translated_text ?? "").trim();
-      const originalText = String(item.originalText ?? item.original_text ?? "").trim();
+      const translatedText = String(item.t ?? item.translatedText ?? item.translated_text ?? "").trim();
+      const originalText = String(item.o ?? item.originalText ?? item.original_text ?? "").trim();
       if (!translatedText) continue;
-      const regionType = VALID_REGION_TYPES.has(item.regionType) ? item.regionType : "speech_bubble";
+      const rawKind = item.k ?? item.regionType;
+      const regionType = COMPACT_KIND_MAP[rawKind] ?? (VALID_REGION_TYPES.has(rawKind) ? rawKind : "speech_bubble");
       if (!translateSfx && regionType === "sfx") continue;
-      const fontStyle = VALID_FONT_STYLES.has(item.fontStyle) ? item.fontStyle : regionType === "narration_box" ? "serif_narration" : regionType === "sfx" ? "bold_shout" : "manga_dialogue";
-      const orientation = item.orientation === "vertical" || item.orientation === "horizontal" ? item.orientation : box[2] - box[0] > (box[3] - box[1]) * 1.35 ? "vertical" : "horizontal";
-      const textColor = sanitizeHexColor(item.textColor, "#111111");
-      const bgColor = sanitizeHexColor(item.bgColor, regionType === "sfx" ? "complex" : "#ffffff");
+      const rawFont = item.f ?? item.fontStyle;
+      const fontStyle = COMPACT_FONT_MAP[rawFont] ?? (VALID_FONT_STYLES.has(rawFont) ? rawFont : regionType === "narration_box" ? "serif_narration" : regionType === "sfx" ? "bold_shout" : "manga_dialogue");
+      const rawDir = item.d ?? item.orientation;
+      const orientation = rawDir === "v" || rawDir === "vertical" ? "vertical" : rawDir === "h" || rawDir === "horizontal" ? "horizontal" : box[2] - box[0] > (box[3] - box[1]) * 1.35 ? "vertical" : "horizontal";
+      const textColor = sanitizeHexColor(item.c ?? item.textColor, "#111111");
+      const bgColor = sanitizeHexColor(
+        item.bgColor,
+        regionType === "sfx" || regionType === "sign" ? "complex" : "#ffffff"
+      );
       const outlineColor = item.outlineColor && typeof item.outlineColor === "string" ? sanitizeHexColor(item.outlineColor, "#ffffff") : null;
-      const angle = Number.isFinite(Number(item.angle)) ? clamp(Number(item.angle), -45, 45) : 0;
+      const rawAngle = item.a ?? item.angle;
+      const angle = Number.isFinite(Number(rawAngle)) ? clamp(Number(rawAngle), -45, 45) : 0;
       const alignment = item.alignment === "start" || item.alignment === "end" || item.alignment === "center" ? item.alignment : "center";
       const fontWeight = item.fontWeight === "bold" || item.fontWeight === "black" || item.fontWeight === "normal" ? item.fontWeight : fontStyle === "bold_shout" ? "black" : "normal";
       const duplicate = normalized.some(
@@ -1070,23 +1032,58 @@ ${getStyleDirective(style)}
       };
     });
   }
+  function getGeminiThinkingConfig(model) {
+    const m = model.toLowerCase();
+    if (m.includes("flash-lite") || m.includes("helium")) {
+      return { thinkingLevel: "MINIMAL" };
+    }
+    if (m.includes("gemini-3") || m.includes("gemini-4")) {
+      return { thinkingLevel: "LOW" };
+    }
+    return void 0;
+  }
   async function postWithIncognitoFallback(transport, url, headers, body, incognitoMode, timeoutMs) {
-    const payload = incognitoMode ? { ...body, store: false } : body;
-    const resp = await transport.httpRequest({
+    let payload = incognitoMode ? { ...body, store: false } : { ...body };
+    let resp = await transport.httpRequest({
       url,
       method: "POST",
       headers,
       body: JSON.stringify(payload),
       timeoutMs
     });
-    if (!resp.ok && resp.status === 400 && incognitoMode && /\bstore\b/i.test(resp.text || resp.error || "")) {
-      return transport.httpRequest({
-        url,
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-        timeoutMs
-      });
+    if (!resp.ok && resp.status === 400) {
+      const errText = resp.text || resp.error || "";
+      let changed = false;
+      const nextPayload = { ...payload };
+      if ("store" in nextPayload && /\bstore\b/i.test(errText)) {
+        delete nextPayload.store;
+        changed = true;
+      }
+      if (nextPayload.generationConfig && typeof nextPayload.generationConfig === "object" && /thinking|propertyOrdering/i.test(errText)) {
+        const gc = { ...nextPayload.generationConfig };
+        if ("thinkingConfig" in gc) {
+          delete gc.thinkingConfig;
+          changed = true;
+        }
+        if ("responseSchema" in gc && /propertyOrdering/i.test(errText)) {
+          const clone = JSON.parse(JSON.stringify(gc.responseSchema));
+          if (clone?.properties?.r?.items?.propertyOrdering) {
+            delete clone.properties.r.items.propertyOrdering;
+            gc.responseSchema = clone;
+            changed = true;
+          }
+        }
+        nextPayload.generationConfig = gc;
+      }
+      if (changed) {
+        resp = await transport.httpRequest({
+          url,
+          method: "POST",
+          headers,
+          body: JSON.stringify(nextPayload),
+          timeoutMs
+        });
+      }
     }
     return resp;
   }
@@ -1098,6 +1095,14 @@ ${getStyleDirective(style)}
       throw new Error("\u8ACB\u5148\u5728 MangaLens \u8A2D\u5B9A\u4E2D\u586B\u5165 Google Gemini API Key\u3002");
     }
     const url = `${PROVIDER_DEFAULTS.gemini.baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
+    const thinkingConfig = getGeminiThinkingConfig(model);
+    const generationConfig = {
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_VISION_SCHEMA
+    };
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
     const body = {
       systemInstruction: {
         parts: [{ text: buildVisionSystemPrompt(settings.style, settings.translateSfx) }]
@@ -1116,10 +1121,7 @@ ${getStyleDirective(style)}
           ]
         }
       ],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_VISION_SCHEMA
-      }
+      generationConfig
     };
     const resp = await postWithIncognitoFallback(
       transport,
@@ -1686,6 +1688,14 @@ ${getStyleDirective(style)}
         </button>
       </div>
 
+      ${s.provider === "gemini" ? `<div class="ml-group">
+              <div class="ml-label">\u6A21\u578B\u6A21\u5F0F\uFF08\u5C0D\u4F4D\uFF0F\u901F\u5EA6\u4E00\u9375\u5207\u63DB\uFF09</div>
+              <div class="ml-seg">
+                <button type="button" class="${s.model === "gemini-3.5-flash-lite" ? "active" : ""}" data-model-preset="gemini-3.5-flash-lite">\u6975\u901F 3.5-Lite</button>
+                <button type="button" class="${s.model === "gemini-3.8-flash" ? "active" : ""}" data-model-preset="gemini-3.8-flash">\u9AD8\u7CBE\u6E96 3.8-Flash</button>
+              </div>
+            </div>` : ""}
+
       <div class="ml-group">
         <div class="ml-label">\u7FFB\u8B6F\u7BC4\u570D</div>
         <div class="ml-seg">
@@ -1818,6 +1828,14 @@ ${getStyleDirective(style)}
       });
       root.querySelector('[data-act="clear-cache"]')?.addEventListener("click", () => {
         void this.actions.onClearCacheAndRetranslate();
+      });
+      root.querySelectorAll("[data-model-preset]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const model = btn.dataset.modelPreset;
+          if (model) {
+            void this.actions.onUpdateSettings({ provider: "gemini", model });
+          }
+        });
       });
       root.querySelectorAll("[data-scope]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -2383,7 +2401,7 @@ ${getStyleDirective(style)}
       demoId
     };
   }
-  function encodeTilePayload(sourceCanvas, tile, demoId, maxLongestEdge = 1560) {
+  function encodeTilePayload(sourceCanvas, tile, demoId, maxLongestEdge = 1120) {
     const longest = Math.max(tile.width, tile.height);
     const scale = longest > maxLongestEdge ? maxLongestEdge / longest : 1;
     const targetW = Math.max(1, Math.round(tile.width * scale));
@@ -2406,7 +2424,7 @@ ${getStyleDirective(style)}
       targetW,
       targetH
     );
-    const dataUrl = out.toDataURL("image/jpeg", 0.88);
+    const dataUrl = out.toDataURL("image/jpeg", 0.8);
     const base64Data = dataUrl.split(",")[1] ?? "";
     return {
       base64Data,
@@ -2454,8 +2472,12 @@ ${getStyleDirective(style)}
     const db = b1 - b2;
     return Math.sqrt(dr * dr + dg * dg + db * db);
   }
-  function sampleRegionBackground(patch, regionType, hintBgRgb, hintTextRgb) {
+  function sampleRegionBackground(patch, regionType, hintBgRgb, hintTextRgb, subRect) {
     const { width: w, height: h, data } = patch;
+    const rx0 = subRect ? Math.max(0, subRect.x) : 0;
+    const ry0 = subRect ? Math.max(0, subRect.y) : 0;
+    const rw = subRect ? Math.min(w - rx0, subRect.w) : w;
+    const rh = subRect ? Math.min(h - ry0, subRect.h) : h;
     const samples = [];
     const pushIfClean = (px, py) => {
       const idx = (py * w + px) * 4;
@@ -2470,17 +2492,17 @@ ${getStyleDirective(style)}
       samples.push([r, g, b]);
     };
     if (regionType === "speech_bubble" || regionType === "narration_box") {
-      const cx = w / 2;
-      const cy = h / 2;
-      const rx = Math.max(4, w * 0.42);
-      const ry = Math.max(4, h * 0.42);
-      const stepX = Math.max(2, Math.floor(w / 24));
-      const stepY = Math.max(2, Math.floor(h / 24));
-      for (let y = 2; y < h - 2; y += stepY) {
-        for (let x = 2; x < w - 2; x += stepX) {
+      const cx = rx0 + rw / 2;
+      const cy = ry0 + rh / 2;
+      const radX = Math.max(4, rw * 0.42);
+      const radY = Math.max(4, rh * 0.42);
+      const stepX = Math.max(2, Math.floor(rw / 24));
+      const stepY = Math.max(2, Math.floor(rh / 24));
+      for (let y = ry0 + 2; y < ry0 + rh - 2; y += stepY) {
+        for (let x = rx0 + 2; x < rx0 + rw - 2; x += stepX) {
           if (regionType === "speech_bubble") {
-            const dx = (x - cx) / rx;
-            const dy = (y - cy) / ry;
+            const dx = (x - cx) / radX;
+            const dy = (y - cy) / radY;
             if (dx * dx + dy * dy > 0.92) continue;
           }
           pushIfClean(x, y);
@@ -2546,6 +2568,188 @@ ${getStyleDirective(style)}
     }
     const stdDev = Math.sqrt(sqSum / samples.length);
     return { bgRgb, stdDev };
+  }
+  function trySnapAndEraseClosedBubble(patch, localAiRect, bgRgb, patchOffsetX, patchOffsetY) {
+    const { width: w, height: h, data } = patch;
+    const total = w * h;
+    if (w < 16 || h < 16 || total > 9e5) return null;
+    const bgTol = 38;
+    const isBg = new Uint8Array(total);
+    for (let p = 0; p < total; p++) {
+      const o = p * 4;
+      if (colorDist(data[o], data[o + 1], data[o + 2], bgRgb[0], bgRgb[1], bgRgb[2]) <= bgTol) {
+        isBg[p] = 1;
+      }
+    }
+    const visitedBg = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let qHead = 0;
+    let qTail = 0;
+    const seedX0 = Math.max(1, Math.floor(localAiRect.x + localAiRect.w * 0.16));
+    const seedX1 = Math.min(w - 2, Math.ceil(localAiRect.x + localAiRect.w * 0.84));
+    const seedY0 = Math.max(1, Math.floor(localAiRect.y + localAiRect.h * 0.16));
+    const seedY1 = Math.min(h - 2, Math.ceil(localAiRect.y + localAiRect.h * 0.84));
+    for (let y = seedY0; y <= seedY1; y += 2) {
+      const row = y * w;
+      for (let x = seedX0; x <= seedX1; x += 2) {
+        const p = row + x;
+        if (isBg[p] && !visitedBg[p]) {
+          visitedBg[p] = 1;
+          queue[qTail++] = p;
+        }
+      }
+    }
+    if (qTail < 12) return null;
+    let perimeterHits = 0;
+    while (qHead < qTail) {
+      const p = queue[qHead++];
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x === 0 || x === w - 1 || y === 0 || y === h - 1) {
+        perimeterHits++;
+      }
+      if (x > 0) {
+        const np = p - 1;
+        if (isBg[np] && !visitedBg[np]) {
+          visitedBg[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+      if (x < w - 1) {
+        const np = p + 1;
+        if (isBg[np] && !visitedBg[np]) {
+          visitedBg[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+      if (y > 0) {
+        const np = p - w;
+        if (isBg[np] && !visitedBg[np]) {
+          visitedBg[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+      if (y < h - 1) {
+        const np = p + w;
+        if (isBg[np] && !visitedBg[np]) {
+          visitedBg[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+    }
+    const perimeterLen = 2 * (w + h);
+    if (perimeterHits > Math.max(8, perimeterLen * 0.035)) {
+      return null;
+    }
+    const exterior = new Uint8Array(total);
+    qHead = 0;
+    qTail = 0;
+    const seedExt = (x, y) => {
+      const p = y * w + x;
+      if (!visitedBg[p] && !exterior[p]) {
+        exterior[p] = 1;
+        queue[qTail++] = p;
+      }
+    };
+    for (let x = 0; x < w; x++) {
+      seedExt(x, 0);
+      seedExt(x, h - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      seedExt(0, y);
+      seedExt(w - 1, y);
+    }
+    while (qHead < qTail) {
+      const p = queue[qHead++];
+      const x = p % w;
+      const y = (p - x) / w;
+      if (x > 0) {
+        const np = p - 1;
+        if (!visitedBg[np] && !exterior[np]) {
+          exterior[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+      if (x < w - 1) {
+        const np = p + 1;
+        if (!visitedBg[np] && !exterior[np]) {
+          exterior[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+      if (y > 0) {
+        const np = p - w;
+        if (!visitedBg[np] && !exterior[np]) {
+          exterior[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+      if (y < h - 1) {
+        const np = p + w;
+        if (!visitedBg[np] && !exterior[np]) {
+          exterior[np] = 1;
+          queue[qTail++] = np;
+        }
+      }
+    }
+    const rowCounts = new Int32Array(h);
+    const colCounts = new Int32Array(w);
+    let insideArea = 0;
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        if (exterior[row + x] === 0) {
+          rowCounts[y]++;
+          colCounts[x]++;
+          insideArea++;
+        }
+      }
+    }
+    const aiArea = localAiRect.w * localAiRect.h;
+    if (insideArea < aiArea * 0.35 || insideArea > aiArea * 2.9) {
+      return null;
+    }
+    let maxRowW = 0;
+    let maxColH = 0;
+    for (let y = 0; y < h; y++) if (rowCounts[y] > maxRowW) maxRowW = rowCounts[y];
+    for (let x = 0; x < w; x++) if (colCounts[x] > maxColH) maxColH = colCounts[x];
+    const rowThresh = Math.max(4, Math.floor(maxRowW * 0.28));
+    const colThresh = Math.max(4, Math.floor(maxColH * 0.28));
+    let bodyMinY = h;
+    let bodyMaxY = 0;
+    for (let y = 0; y < h; y++) {
+      if (rowCounts[y] >= rowThresh) {
+        if (y < bodyMinY) bodyMinY = y;
+        if (y > bodyMaxY) bodyMaxY = y;
+      }
+    }
+    let bodyMinX = w;
+    let bodyMaxX = 0;
+    for (let x = 0; x < w; x++) {
+      if (colCounts[x] >= colThresh) {
+        if (x < bodyMinX) bodyMinX = x;
+        if (x > bodyMaxX) bodyMaxX = x;
+      }
+    }
+    const bodyW = bodyMaxX - bodyMinX + 1;
+    const bodyH = bodyMaxY - bodyMinY + 1;
+    if (bodyW < localAiRect.w * 0.5 || bodyH < localAiRect.h * 0.5 || bodyW > localAiRect.w * 1.85 || bodyH > localAiRect.h * 1.85) {
+      return null;
+    }
+    for (let p = 0; p < total; p++) {
+      if (exterior[p] === 0) {
+        const o = p * 4;
+        data[o] = bgRgb[0];
+        data[o + 1] = bgRgb[1];
+        data[o + 2] = bgRgb[2];
+      }
+    }
+    return {
+      x: patchOffsetX + bodyMinX,
+      y: patchOffsetY + bodyMinY,
+      w: bodyW,
+      h: bodyH
+    };
   }
   function eraseUniformBubblePatch(patch, bgRgb, regionType, padPx) {
     const { width: w, height: h, data } = patch;
@@ -2731,17 +2935,64 @@ ${getStyleDirective(style)}
     }
   }
   function eraseTextRegion(ctx, imgW, imgH, region) {
-    const rect = box2dToPixelRect(region.box_2d, imgW, imgH);
-    const padPx = region.regionType === "sfx" ? Math.max(8, Math.min(22, Math.round(Math.min(rect.w, rect.h) * 0.12))) : Math.max(3, Math.min(10, Math.round(Math.min(rect.w, rect.h) * 0.06)));
-    const px = Math.max(0, rect.x - padPx);
-    const py = Math.max(0, rect.y - padPx);
-    const pw = Math.min(imgW - px, rect.w + padPx * 2);
-    const ph = Math.min(imgH - py, rect.h + padPx * 2);
+    const aiRect = box2dToPixelRect(region.box_2d, imgW, imgH);
     const hintTextRgb = parseHexRgb(region.textColor) ?? [17, 17, 17];
     const hintOutlineRgb = region.outlineColor ? parseHexRgb(region.outlineColor) : null;
     const hintBgRgb = region.bgColor !== "complex" ? parseHexRgb(region.bgColor) : null;
+    if ((region.regionType === "speech_bubble" || region.regionType === "narration_box") && region.bgColor !== "complex") {
+      const expX = Math.max(18, Math.min(96, Math.round(aiRect.w * 0.42)));
+      const expY = Math.max(18, Math.min(96, Math.round(aiRect.h * 0.42)));
+      const sx = Math.max(0, aiRect.x - expX);
+      const sy = Math.max(0, aiRect.y - expY);
+      const sw = Math.min(imgW - sx, aiRect.w + expX * 2);
+      const sh = Math.min(imgH - sy, aiRect.h + expY * 2);
+      const searchPatch = ctx.getImageData(sx, sy, sw, sh);
+      const localAiRect = {
+        x: aiRect.x - sx,
+        y: aiRect.y - sy,
+        w: aiRect.w,
+        h: aiRect.h
+      };
+      const { bgRgb: bgRgb2, stdDev: stdDev2 } = sampleRegionBackground(
+        searchPatch,
+        region.regionType,
+        hintBgRgb,
+        hintTextRgb,
+        localAiRect
+      );
+      if (stdDev2 < 55) {
+        const snappedRect = trySnapAndEraseClosedBubble(
+          searchPatch,
+          localAiRect,
+          bgRgb2,
+          sx,
+          sy
+        );
+        if (snappedRect) {
+          ctx.putImageData(searchPatch, sx, sy);
+          return {
+            rect: snappedRect,
+            bgColorHex: rgbToHex(bgRgb2[0], bgRgb2[1], bgRgb2[2]),
+            bgRgb: bgRgb2,
+            bgLuminance: relativeLuminance(bgRgb2),
+            isComplex: false,
+            snapped: true
+          };
+        }
+      }
+    }
+    const padPx = region.regionType === "sfx" ? Math.max(8, Math.min(22, Math.round(Math.min(aiRect.w, aiRect.h) * 0.12))) : Math.max(5, Math.min(14, Math.round(Math.min(aiRect.w, aiRect.h) * 0.08)));
+    const px = Math.max(0, aiRect.x - padPx);
+    const py = Math.max(0, aiRect.y - padPx);
+    const pw = Math.min(imgW - px, aiRect.w + padPx * 2);
+    const ph = Math.min(imgH - py, aiRect.h + padPx * 2);
     const patch = ctx.getImageData(px, py, pw, ph);
-    const { bgRgb, stdDev } = sampleRegionBackground(patch, region.regionType, hintBgRgb, hintTextRgb);
+    const { bgRgb, stdDev } = sampleRegionBackground(
+      patch,
+      region.regionType,
+      hintBgRgb,
+      hintTextRgb
+    );
     const isComplex = region.bgColor === "complex" || region.regionType === "sfx" || region.regionType !== "speech_bubble" && region.regionType !== "narration_box" && stdDev > 34;
     if (isComplex) {
       inpaintComplexPatch(patch, hintTextRgb, hintOutlineRgb, bgRgb);
@@ -2750,11 +3001,12 @@ ${getStyleDirective(style)}
     }
     ctx.putImageData(patch, px, py);
     return {
-      rect,
+      rect: aiRect,
       bgColorHex: rgbToHex(bgRgb[0], bgRgb[1], bgRgb[2]),
       bgRgb,
       bgLuminance: relativeLuminance(bgRgb),
-      isComplex
+      isComplex,
+      snapped: false
     };
   }
 
@@ -3222,12 +3474,14 @@ ${getStyleDirective(style)}
         position: absolute;
         pointer-events: none;
         box-sizing: border-box;
+        overflow: hidden;
         transition: opacity 160ms ease;
       }
       .ml-canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
         display: block;
-        width: 100%;
-        height: 100%;
         pointer-events: none;
         user-select: none;
         -webkit-user-select: none;
@@ -3541,21 +3795,29 @@ ${getStyleDirective(style)}
             result = await translateImageWithProvider(payload, settings, this.transport);
           } else {
             const started = performance.now();
-            const tileResults = [];
             let detectedLanguage;
-            for (const tile of tiles) {
-              const payload = encodeTilePayload(captured.canvas, tile, captured.demoId);
-              const tileRes = await translateImageWithProvider(payload, settings, this.transport);
-              if (!detectedLanguage && tileRes.detectedLanguage) {
-                detectedLanguage = tileRes.detectedLanguage;
-              }
-              tileResults.push(
-                tileRes.regions.map((r) => mapTileRegionToFullImage(r, tile, captured.naturalHeight))
-              );
-            }
+            const tileResults = new Array(tiles.length);
+            let nextIdx = 0;
+            const workerCount = Math.min(3, tiles.length);
+            await Promise.all(
+              Array.from({ length: workerCount }, async () => {
+                while (nextIdx < tiles.length) {
+                  const idx = nextIdx++;
+                  const tile = tiles[idx];
+                  const payload = encodeTilePayload(captured.canvas, tile, captured.demoId);
+                  const tileRes = await translateImageWithProvider(payload, settings, this.transport);
+                  if (!detectedLanguage && tileRes.detectedLanguage) {
+                    detectedLanguage = tileRes.detectedLanguage;
+                  }
+                  tileResults[idx] = tileRes.regions.map(
+                    (r) => mapTileRegionToFullImage(r, tile, captured.naturalHeight)
+                  );
+                }
+              })
+            );
             result = {
               detectedLanguage,
-              regions: mergeTiledRegions(tileResults),
+              regions: mergeTiledRegions(tileResults.filter(Boolean)),
               provider: settings.provider,
               model: settings.model,
               elapsedMs: Math.round(performance.now() - started)
@@ -3696,10 +3958,12 @@ ${getStyleDirective(style)}
         ov.tooltip.classList.remove("visible");
         return;
       }
-      const rect = ov.target.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const relX = (ev.clientX - rect.left) / rect.width * 1e3;
-      const relY = (ev.clientY - rect.top) / rect.height * 1e3;
+      const box = computeRenderedMediaBox(ov.target, ov.sourceCanvas);
+      if (!box || box.drawW <= 0 || box.drawH <= 0) return;
+      const imgLeft = box.contentLeft + box.offsetX;
+      const imgTop = box.contentTop + box.offsetY;
+      const relX = (ev.clientX - imgLeft) / box.drawW * 1e3;
+      const relY = (ev.clientY - imgTop) / box.drawH * 1e3;
       const hit = ov.result.regions.find((r) => {
         const [y1, x1, y2, x2] = r.box_2d;
         return relX >= x1 && relX <= x2 && relY >= y1 && relY <= y2;
@@ -3708,10 +3972,10 @@ ${getStyleDirective(style)}
         ov.tooltip.classList.remove("visible");
         return;
       }
-      const pxRect = box2dToPixelRect(hit.box_2d, rect.width, rect.height);
+      const pxRect = box2dToPixelRect(hit.box_2d, box.drawW, box.drawH);
       ov.tooltip.innerHTML = `<div class="ml-tip-label">\u539F\u6587\u5C0D\u7167</div><div>${escapeHtml2(hit.originalText)}</div>`;
-      ov.tooltip.style.left = `${Math.max(6, Math.min(rect.width - 220, pxRect.x))}px`;
-      ov.tooltip.style.top = `${Math.max(6, pxRect.y - 46)}px`;
+      ov.tooltip.style.left = `${Math.max(6, Math.min(box.contentW - 220, box.offsetX + pxRect.x))}px`;
+      ov.tooltip.style.top = `${Math.max(6, box.offsetY + pxRect.y - 46)}px`;
       ov.tooltip.classList.add("visible");
     }
     handleViewportChange() {
@@ -3733,20 +3997,116 @@ ${getStyleDirective(style)}
       });
     }
     syncOverlayGeometry(ov) {
-      const rect = ov.target.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
+      const box = computeRenderedMediaBox(ov.target, ov.sourceCanvas);
+      if (!box || box.contentW <= 0 || box.contentH <= 0) {
         ov.wrapper.style.display = "none";
         return;
       }
       const cs = window.getComputedStyle(ov.target);
       ov.wrapper.style.display = "block";
-      ov.wrapper.style.left = `${rect.left + window.scrollX}px`;
-      ov.wrapper.style.top = `${rect.top + window.scrollY}px`;
-      ov.wrapper.style.width = `${rect.width}px`;
-      ov.wrapper.style.height = `${rect.height}px`;
-      ov.canvas.style.borderRadius = cs.borderRadius;
+      ov.wrapper.style.left = `${box.contentLeft + window.scrollX}px`;
+      ov.wrapper.style.top = `${box.contentTop + window.scrollY}px`;
+      ov.wrapper.style.width = `${box.contentW}px`;
+      ov.wrapper.style.height = `${box.contentH}px`;
+      ov.wrapper.style.borderRadius = cs.borderRadius;
+      ov.canvas.style.left = `${box.offsetX}px`;
+      ov.canvas.style.top = `${box.offsetY}px`;
+      ov.canvas.style.width = `${box.drawW}px`;
+      ov.canvas.style.height = `${box.drawH}px`;
     }
   };
+  function parseObjectPositionRatio(token) {
+    if (!token) return 0.5;
+    if (token === "left" || token === "top") return 0;
+    if (token === "right" || token === "bottom") return 1;
+    if (token === "center") return 0.5;
+    if (token.endsWith("%")) {
+      const n = parseFloat(token);
+      if (Number.isFinite(n)) return n / 100;
+    }
+    return 0.5;
+  }
+  function computeRenderedBoxFromMetrics(params) {
+    const contentLeft = params.rectLeft + params.borderLeft + params.paddingLeft;
+    const contentTop = params.rectTop + params.borderTop + params.paddingTop;
+    const contentW = Math.max(
+      0,
+      params.rectWidth - params.borderLeft - params.borderRight - params.paddingLeft - params.paddingRight
+    );
+    const contentH = Math.max(
+      0,
+      params.rectHeight - params.borderTop - params.borderBottom - params.paddingTop - params.paddingBottom
+    );
+    const natW = params.naturalW;
+    const natH = params.naturalH;
+    if (contentW <= 0 || contentH <= 0 || natW <= 0 || natH <= 0) {
+      return { contentLeft, contentTop, contentW, contentH, offsetX: 0, offsetY: 0, drawW: contentW, drawH: contentH };
+    }
+    const posParts = params.objectPosition.trim().split(/\s+/);
+    const posX = parseObjectPositionRatio(posParts[0]);
+    const posY = parseObjectPositionRatio(posParts[1] ?? posParts[0]);
+    let drawW = contentW;
+    let drawH = contentH;
+    switch (params.objectFit) {
+      case "contain": {
+        const scale = Math.min(contentW / natW, contentH / natH);
+        drawW = natW * scale;
+        drawH = natH * scale;
+        break;
+      }
+      case "cover": {
+        const scale = Math.max(contentW / natW, contentH / natH);
+        drawW = natW * scale;
+        drawH = natH * scale;
+        break;
+      }
+      case "none": {
+        drawW = natW;
+        drawH = natH;
+        break;
+      }
+      case "scale-down": {
+        const scale = Math.min(1, contentW / natW, contentH / natH);
+        drawW = natW * scale;
+        drawH = natH * scale;
+        break;
+      }
+      case "fill":
+      default: {
+        drawW = contentW;
+        drawH = contentH;
+        break;
+      }
+    }
+    const offsetX = (contentW - drawW) * posX;
+    const offsetY = (contentH - drawH) * posY;
+    return { contentLeft, contentTop, contentW, contentH, offsetX, offsetY, drawW, drawH };
+  }
+  function computeRenderedMediaBox(el, sourceCanvas) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const cs = window.getComputedStyle(el);
+    const naturalW = sourceCanvas?.width || (el instanceof HTMLImageElement ? el.naturalWidth : el.width) || rect.width;
+    const naturalH = sourceCanvas?.height || (el instanceof HTMLImageElement ? el.naturalHeight : el.height) || rect.height;
+    return computeRenderedBoxFromMetrics({
+      rectLeft: rect.left,
+      rectTop: rect.top,
+      rectWidth: rect.width,
+      rectHeight: rect.height,
+      borderLeft: parseFloat(cs.borderLeftWidth) || 0,
+      borderRight: parseFloat(cs.borderRightWidth) || 0,
+      borderTop: parseFloat(cs.borderTopWidth) || 0,
+      borderBottom: parseFloat(cs.borderBottomWidth) || 0,
+      paddingLeft: parseFloat(cs.paddingLeft) || 0,
+      paddingRight: parseFloat(cs.paddingRight) || 0,
+      paddingTop: parseFloat(cs.paddingTop) || 0,
+      paddingBottom: parseFloat(cs.paddingBottom) || 0,
+      naturalW,
+      naturalH,
+      objectFit: cs.objectFit || "fill",
+      objectPosition: cs.objectPosition || "50% 50%"
+    });
+  }
   function escapeHtml2(text) {
     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }

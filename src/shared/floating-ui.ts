@@ -170,6 +170,18 @@ export class FloatingUI {
         </button>
       </div>
 
+      ${
+        s.provider === 'gemini'
+          ? `<div class="ml-group">
+              <div class="ml-label">模型模式（對位／速度一鍵切換）</div>
+              <div class="ml-seg">
+                <button type="button" class="${s.model === 'gemini-3.5-flash-lite' ? 'active' : ''}" data-model-preset="gemini-3.5-flash-lite">極速 3.5-Lite</button>
+                <button type="button" class="${s.model === 'gemini-3.8-flash' ? 'active' : ''}" data-model-preset="gemini-3.8-flash">高精準 3.8-Flash</button>
+              </div>
+            </div>`
+          : ''
+      }
+
       <div class="ml-group">
         <div class="ml-label">翻譯範圍</div>
         <div class="ml-seg">
@@ -334,6 +346,15 @@ export class FloatingUI {
 
     root.querySelector('[data-act="clear-cache"]')?.addEventListener('click', () => {
       void this.actions.onClearCacheAndRetranslate();
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-model-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const model = btn.dataset.modelPreset;
+        if (model) {
+          void this.actions.onUpdateSettings({ provider: 'gemini', model });
+        }
+      });
     });
 
     root.querySelectorAll<HTMLButtonElement>('[data-scope]').forEach((btn) => {

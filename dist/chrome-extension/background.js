@@ -39,7 +39,7 @@ var DEFAULT_SETTINGS = {
   autoScanScroll: true,
   showFloatingPill: true,
   minImageSize: 150,
-  maxConcurrency: 2,
+  maxConcurrency: 3,
   showOriginalOnHover: true,
   fontScale: 1,
   incognitoMode: true

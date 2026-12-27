@@ -75,7 +75,7 @@ ${getStyleDirective(style)}
     autoScanScroll: true,
     showFloatingPill: true,
     minImageSize: 150,
-    maxConcurrency: 2,
+    maxConcurrency: 3,
     showOriginalOnHover: true,
     fontScale: 1,
     incognitoMode: true
@@ -119,10 +119,10 @@ ${getStyleDirective(style)}
       try {
         return JSON.parse(noTrailingCommas);
       } catch {
-        const regionsIdx = noTrailingCommas.indexOf('"regions"');
-        if (regionsIdx !== -1) {
+        const arrIdx = Math.max(noTrailingCommas.indexOf('"regions"'), noTrailingCommas.indexOf('"r"'));
+        if (arrIdx !== -1) {
           const lastCompleteObj = noTrailingCommas.lastIndexOf("}");
-          if (lastCompleteObj > regionsIdx) {
+          if (lastCompleteObj > arrIdx) {
             const repaired = noTrailingCommas.slice(0, lastCompleteObj + 1) + "]}";
             try {
               return JSON.parse(repaired);
@@ -170,22 +170,47 @@ ${getStyleDirective(style)}
     });
   }
   async function postWithIncognitoFallback(transport, url, headers, body, incognitoMode, timeoutMs) {
-    const payload = incognitoMode ? { ...body, store: false } : body;
-    const resp = await transport.httpRequest({
+    let payload = incognitoMode ? { ...body, store: false } : { ...body };
+    let resp = await transport.httpRequest({
       url,
       method: "POST",
       headers,
       body: JSON.stringify(payload),
       timeoutMs
     });
-    if (!resp.ok && resp.status === 400 && incognitoMode && /\bstore\b/i.test(resp.text || resp.error || "")) {
-      return transport.httpRequest({
-        url,
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
-        timeoutMs
-      });
+    if (!resp.ok && resp.status === 400) {
+      const errText = resp.text || resp.error || "";
+      let changed = false;
+      const nextPayload = { ...payload };
+      if ("store" in nextPayload && /\bstore\b/i.test(errText)) {
+        delete nextPayload.store;
+        changed = true;
+      }
+      if (nextPayload.generationConfig && typeof nextPayload.generationConfig === "object" && /thinking|propertyOrdering/i.test(errText)) {
+        const gc = { ...nextPayload.generationConfig };
+        if ("thinkingConfig" in gc) {
+          delete gc.thinkingConfig;
+          changed = true;
+        }
+        if ("responseSchema" in gc && /propertyOrdering/i.test(errText)) {
+          const clone = JSON.parse(JSON.stringify(gc.responseSchema));
+          if (clone?.properties?.r?.items?.propertyOrdering) {
+            delete clone.properties.r.items.propertyOrdering;
+            gc.responseSchema = clone;
+            changed = true;
+          }
+        }
+        nextPayload.generationConfig = gc;
+      }
+      if (changed) {
+        resp = await transport.httpRequest({
+          url,
+          method: "POST",
+          headers,
+          body: JSON.stringify(nextPayload),
+          timeoutMs
+        });
+      }
     }
     return resp;
   }

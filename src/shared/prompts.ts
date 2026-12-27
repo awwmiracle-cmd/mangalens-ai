@@ -24,63 +24,28 @@ function getStyleDirective(style: TranslationStyle): string {
 }
 
 export function buildVisionSystemPrompt(style: TranslationStyle, translateSfx: boolean): string {
-  return `你是專業的「漫畫嵌字與多語視覺翻譯引擎」（MangaLens AI）。
-你的任務是精準偵測圖片中所有「非繁體中文」的外語文字區域（日文、韓文、英文、歐美語等），回傳嚴格的 JSON 格式供程式自動抹除原字並依原風格重排繁體中文。
+  return `你是高速精準的「漫畫嵌字與視覺翻譯引擎」。偵測圖中所有非繁體中文的外語文字區域，輸出精簡 JSON 供程式原位抹字與排版。
 
 ${getStyleDirective(style)}
 
-關鍵偵測與排版規範：
-1. **合併同一對白框**：同一個漫畫對話氣泡（speech bubble）或同一個旁白框內的多行文字，必須合併為 **單一 region**，box_2d 包覆該對白框內所有原文（包含日文漢字旁的振假名/ふりがな），讓程式可以一次抹乾淨並自然換行重排。
-2. **精準座標 box_2d**：格式為 \`[ymin, xmin, ymax, xmax]\`，範圍為 0 到 1000 的整數（0 為最上/最左，1000 為最下/最右）。框選範圍應緊貼文字區塊外緣（含振假名），但盡量不要切到對白氣泡的黑色外框線。
-3. **文字方向 orientation**：
-   - 日式直排漫畫對白（文字由上往下、由右往左排列）必須標記為 \`"vertical"\`。
-   - 英文漫畫、韓漫條漫、橫向招牌、橫排旁白與 UI 文字標記為 \`"horizontal"\`。
-4. **區域類型 regionType**：
-   - \`"speech_bubble"\`：圓形/橢圓/尖刺/雲朵等對話氣泡
-   - \`"narration_box"\`：方形旁白框、時間地點說明框
-   - \`"sfx"\`：漫畫擬聲詞、狀聲字、手繪效果音${translateSfx ? '（請翻譯成簡短有力的繁體中文擬聲詞，如「轟隆！」「唰！」「喀擦！」）' : '（使用者已關閉擬聲詞翻譯，請忽略純擬聲詞不要輸出）'}
-   - \`"sign"\`：背景招牌、海報、書本封面、螢幕上的文字
-   - \`"caption"\`：圖片說明、標題、浮水印標題
-   - \`"ui_text"\`：網頁橫幅、按鈕、資訊圖表上的文字
-5. **字體風格 fontStyle**：
-   - \`"manga_dialogue"\`：一般對話
-   - \`"bold_shout"\`：大喊、驚呼、怒吼、衝擊感強的粗黑字或擬聲詞
-   - \`"serif_narration"\`：旁白、內心獨白、沉穩敘事（明體風格）
-   - \`"handwritten"\`：手寫吐槽、小聲嘀咕、搞笑旁註
-   - \`"sans_clean"\`：招牌、現代海報、UI 文字
-6. **色彩與描邊**：
-   - \`textColor\`：偵測原文主要字色（Hex，如 \`"#111111"\`、\`"#ffffff"\`、\`"#d92626"\`）。
-   - \`bgColor\`：偵測文字正後方背景色（純色填 Hex 如 \`"#ffffff"\`、\`"#1a1a1a"\`；若背景為複雜漫畫線條、漸層或照片填 \`"complex"\`）。
-   - \`outlineColor\`：若原文有外描邊或位在複雜背景上，填對比描邊色（如 \`"#ffffff"\` 或 \`"#000000"\`），否則填 \`null\`。
-   - \`angle\`：若文字傾斜（常見於招牌或擬聲詞），估計順時針旋轉角度（-45 到 45）；否則為 0。
-7. **嚴格過濾**：
-   - 已經是繁體中文的文字請忽略不要輸出。
-   - 譯文請力求精練、字數與原文視覺密度相當，避免過長撐爆對白框。
-   - 僅輸出合法 JSON 物件，不要加任何解釋或 Markdown 以外的多餘敘述。`;
+核心規則：
+1. **合併同一對白框**：同一氣泡或旁白框內所有文字合併成 1 筆。
+2. **精準座標 b（box_2d）**：\`[ymin, xmin, ymax, xmax]\`（0～1000 整數），必須完整包覆該對白框內所有原文（含日文振假名/ふりがな），貼近文字外緣但盡量不壓到氣泡黑色外框。
+3. **精簡欄位**：
+   - \`b\`: \`[ymin, xmin, ymax, xmax]\`
+   - \`t\`: 繁體中文譯文（精煉貼合原字密度，避免撐爆氣泡）
+   - \`o\`: 原文（簡短保留）
+   - \`d\`: 方向 \`"v"\`（日式直排）或 \`"h"\`（橫排）
+   - \`k\`: 類型 \`"b"\`（對白氣泡）、\`"n"\`（方形旁白框）、\`"s"\`（擬聲詞 SFX${translateSfx ? '，譯為簡短中文擬聲詞' : '，使用者已關閉請略過不輸出'}）、\`"g"\`（招牌/UI/其他）
+   - \`f\`: 風格 \`"d"\`（一般對白）、\`"b"\`（大喊粗體/擬聲）、\`"r"\`（旁白明體）、\`"h"\`（手寫/小字）
+   - \`c\`: 字色 Hex（如 \`"#111111"\` 或 \`"#ffffff"\`）
+   - \`a\`: 旋轉角度（-45～45，無傾斜填 0）
+4. 已是繁體中文者略過；若無外語回傳 \`{"r":[]}\`。僅輸出合法 JSON。`;
 }
 
 export function buildVisionUserPrompt(translateSfx: boolean): string {
-  return `請分析這張圖片中的所有外語文字區域（${translateSfx ? '包含漫畫擬聲詞 SFX' : '略過擬聲詞 SFX'}），並回傳符合以下結構的純 JSON：
-{
-  "detectedLanguage": "ja | en | ko | mixed | none",
-  "regions": [
-    {
-      "box_2d": [ymin, xmin, ymax, xmax],
-      "originalText": "原文",
-      "translatedText": "繁體中文譯文",
-      "orientation": "vertical | horizontal",
-      "regionType": "speech_bubble | narration_box | sfx | sign | caption | ui_text",
-      "fontStyle": "manga_dialogue | bold_shout | handwritten | serif_narration | sans_clean",
-      "textColor": "#111111",
-      "bgColor": "#ffffff",
-      "outlineColor": null,
-      "angle": 0,
-      "alignment": "center",
-      "fontWeight": "normal"
-    }
-  ]
-}
-若圖片中完全沒有需要翻譯的外語文字，回傳 {"detectedLanguage": "none", "regions": []}。`;
+  return `偵測圖中所有外語文字區域（${translateSfx ? '含 SFX' : '略過 SFX'}），優先精準定位每個對白框的 b=[ymin,xmin,ymax,xmax]（0~1000），回傳 JSON：
+{"r":[{"b":[ymin,xmin,ymax,xmax],"t":"譯文","o":"原文","d":"v|h","k":"b|n|s|g","f":"d|b|r|h","c":"#111111","a":0}]}`;
 }
 
 export function buildDomTranslationSystemPrompt(style: TranslationStyle): string {
